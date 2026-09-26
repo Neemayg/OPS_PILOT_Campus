@@ -106,8 +106,8 @@ export default function VerificationPage() {
 
       // 2. Get tasks for this incident to find the active task
       const taskData = await TaskApi.list(incidentId)
-      const tasks = (taskData as { tasks: BackendTask[] }).tasks || []
-      const activeTask = tasks.find(t =>
+      const tasks = Array.isArray(taskData) ? taskData : (taskData as any)?.tasks || []
+      const activeTask = tasks.find((t: BackendTask) =>
         t.status === "COMPLETED" || t.status === "IN_PROGRESS" || t.status === "ASSIGNED"
       ) || tasks[0] || null
       setTask(activeTask)
@@ -115,7 +115,7 @@ export default function VerificationPage() {
       if (activeTask) {
         // 3. Get evidence for this task
         const evData = await EvidenceApi.list(activeTask.id)
-        setEvidence((evData as { evidence: BackendEvidence[] }).evidence || [])
+        setEvidence(Array.isArray(evData) ? evData : (evData as any)?.evidence || [])
 
         // 4. Try to get current verification state (may 404 if not yet evaluated)
         try {

@@ -227,9 +227,9 @@ export default function AppOverview() {
                     {activeIncident.status.replace(/_/g, " ")}
                   </span>
                 </div>
-                <h3 className="text-h3 font-semibold mb-2 line-clamp-2">{activeIncident.signal}</h3>
+                <h3 className="text-h3 font-semibold mb-2 line-clamp-2">{activeIncident.signal || activeIncident.raw_signal}</h3>
                 <div className="flex flex-wrap items-center gap-3 text-small text-content-secondary">
-                  <span>Reporter: {activeIncident.reporter_name}</span>
+                  <span>Reporter: {activeIncident.reporter_name || activeIncident.reporter_id || "Anonymous"}</span>
                   <span className="flex items-center gap-1">
                     <Clock className="h-4 w-4" /> {timeAgo(activeIncident.created_at)}
                   </span>
@@ -275,7 +275,7 @@ export default function AppOverview() {
                           <Link href={`/app/incidents/${inc.id}`} className="font-mono text-content-secondary hover:text-content-primary">
                             {inc.id}
                           </Link>
-                          <p className="text-content-muted truncate">{inc.signal.slice(0, 40)}…</p>
+                          <p className="text-content-muted truncate">{(inc.signal || inc.raw_signal || "").slice(0, 40)}…</p>
                         </div>
                       </div>
                       <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${statusColor(inc.status)}`}>

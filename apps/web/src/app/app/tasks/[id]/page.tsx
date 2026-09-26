@@ -80,7 +80,7 @@ export default function TaskDetailPage() {
       setTask(t)
       // Also load evidence list
       const ev = await EvidenceApi.list(taskId)
-      setEvidence((ev as { evidence: BackendEvidence[] }).evidence || [])
+      setEvidence(Array.isArray(ev) ? ev : (ev as any)?.evidence || [])
     } catch (e) {
       if (isApiError(e) && e.status === 404) {
         router.push("/app/technician")

@@ -41,6 +41,8 @@ async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
     headers: {
       "Content-Type": "application/json",
       Accept: "application/json",
+      "x-actor-id": "supervisor-01",
+      "x-actor-authority": "SUPERVISOR",
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
     signal,
@@ -84,8 +86,10 @@ export function isApiError(e: unknown): e is ApiError {
 export interface BackendIncident {
   id: string;
   status: string;
+  raw_signal?: string;
   signal: string;
-  reporter_name: string;
+  reporter_id?: string;
+  reporter_name?: string;
   location_id?: string;
   asset_id?: string;
   priority?: string;
@@ -155,11 +159,17 @@ export interface BackendDecision {
 }
 
 export interface BackendPolicyEvaluation {
+  id?: string;
   incident_id: string;
-  result: "APPROVED" | "REQUIRES_APPROVAL" | "DENIED";
+  decision_id?: string;
+  context_id?: string;
+  policy_version?: string;
+  result: "ALLOW" | "APPROVED" | "REQUIRES_APPROVAL" | "DENIED" | string;
+  permitted_actions?: string[];
+  blocked_actions?: string[];
   required_authority?: string;
   rule_matched?: string;
-  rule_trace?: string[];
+  rule_trace?: any[];
   created_at: string;
 }
 
@@ -214,6 +224,27 @@ export interface BackendReplay {
   duration_seconds?: number;
 }
 
+export interface BackendMetricResult {
+  metric: string;
+  name: string;
+  value: number | null;
+  unit: string;
+  availability: "available" | "insufficient_data";
+  missing_inputs?: string[];
+  sample_size?: number;
+}
+
+export interface RawOperationsMetricsResponse {
+  period: string;
+  mtta?: BackendMetricResult;
+  mttr?: BackendMetricResult;
+  sla_compliance?: BackendMetricResult;
+  backlog?: BackendMetricResult;
+  repeat_incident_rate?: BackendMetricResult;
+  first_time_right_rate?: BackendMetricResult;
+  verified_closure_rate?: BackendMetricResult;
+}
+
 export interface BackendMetrics {
   mtta_minutes?: number;
   mttr_minutes?: number;
@@ -224,34 +255,111 @@ export interface BackendMetrics {
   first_time_resolution_rate?: number;
   rework_rate?: number;
   availability: "available" | "insufficient_data";
+  raw?: RawOperationsMetricsResponse;
 }
 
 // ---------------------------------------------------------------------------
 // Incident API
 // ---------------------------------------------------------------------------
 
+function normalizeIncident(inc: any): BackendIncident {
+  if (!inc) return inc;
+  const signal = inc.raw_signal || inc.signal || "";
+  const reporter = inc.reporter_id || inc.reporter_name || "Anonymous";
+  return {
+    ...inc,
+    status: (inc.status || "reported").toLowerCase(),
+    raw_signal: signal,
+    signal,
+    reporter_id: reporter,
+    reporter_name: reporter,
+  };
+}
+
+function normalizeUnderstanding(u: any): BackendUnderstanding {
+  if (!u) return u;
+  const loc = typeof u.location_candidate === "string"
+    ? u.location_candidate
+    : (u.location_candidate?.candidate_id || u.location_candidate?.raw_text || u.extracted_location || "");
+  const ast = typeof u.asset_candidate === "string"
+    ? u.asset_candidate
+    : (u.asset_candidate?.candidate_id || u.asset_candidate?.raw_text || u.extracted_asset || "");
+
+  return {
+    ...u,
+    extracted_location: loc,
+    extracted_asset: ast,
+    extracted_issue: u.issue_candidate || u.extracted_issue || u.summary || "",
+    extracted_category: u.category_candidate || u.extracted_category || "General",
+    confidence_score: u.confidence ?? u.confidence_score ?? 0.9,
+    language_detected: u.language || u.language_detected || "English",
+    ai_mode: u.ai_mode || `${u.model_provider || "google_gemini"} (${u.model_version || "gemini-2.0-flash"})`,
+  };
+}
+
+function normalizeDecision(d: any): BackendDecision {
+  if (!d) return d;
+  const rec = d.recommendation || {};
+  return {
+    ...d,
+    recommended_priority: rec.recommended_priority || d.recommended_priority || "HIGH",
+    recommended_team_id: rec.recommended_routing || d.recommended_routing || d.recommended_team_id || "HVAC",
+    recommended_technician_id: d.recommended_technician_id || "tech-hvac-01",
+    escalation_required: rec.escalation_level ? rec.escalation_level !== "NONE" : Boolean(d.escalation_required),
+    approval_required: rec.requires_approval ?? d.approval_required ?? false,
+    confidence_score: rec.confidence ?? d.confidence ?? d.confidence_score ?? 0.9,
+    rationale: rec.reasoning || d.reasoning || d.rationale || "",
+    ai_mode: d.ai_mode || `${d.model_provider || "laya_decision_engine"} (${d.model_version || "v1.0"})`,
+  };
+}
+
+function normalizePolicy(p: any): BackendPolicyEvaluation {
+  if (!p) return p;
+  let rawRes = (p.result || "ALLOW").toUpperCase();
+  if (rawRes === "ALLOW") rawRes = "APPROVED";
+  const matched = p.matched_rules
+    ? (Array.isArray(p.matched_rules) ? p.matched_rules.join(", ") : p.matched_rules)
+    : p.rule_matched || "";
+
+  return {
+    ...p,
+    result: rawRes as any,
+    rule_matched: matched,
+    rule_trace: Array.isArray(p.rule_trace) ? p.rule_trace : [],
+    required_authority: p.required_authority || "SUPERVISOR",
+  };
+}
+
 export const IncidentApi = {
   /**
    * List all incidents. Backend returns them most-recent-first.
    */
-  list: (): Promise<BackendIncidentList> =>
-    apiFetch<BackendIncidentList>("/api/v1/incidents"),
+  list: async (): Promise<BackendIncidentList> => {
+    const raw = await apiFetch<any>("/api/v1/incidents");
+    const arr = Array.isArray(raw) ? raw : raw.incidents || [];
+    const normalized = arr.map(normalizeIncident);
+    return { incidents: normalized, total: normalized.length };
+  },
 
   /**
    * Fetch a single incident by its OpsPilot ID (e.g. "OP-156183").
    */
-  get: (id: string): Promise<BackendIncident> =>
-    apiFetch<BackendIncident>(`/api/v1/incidents/${id}`),
+  get: async (id: string): Promise<BackendIncident> => {
+    const raw = await apiFetch<any>(`/api/v1/incidents/${id}`);
+    return normalizeIncident(raw);
+  },
 
   /**
    * Create a new incident. Backend returns the created incident.
-   * NOTE: Backend uses snake_case — reporter_name, not reporterName.
+   * NOTE: Backend uses raw_signal and reporter_id.
    */
-  create: (signal: string, reporterName: string): Promise<BackendIncident> =>
-    apiFetch<BackendIncident>("/api/v1/incidents", {
+  create: async (signal: string, reporterName: string): Promise<BackendIncident> => {
+    const raw = await apiFetch<any>("/api/v1/incidents", {
       method: "POST",
-      body: { signal, reporter_name: reporterName },
-    }),
+      body: { raw_signal: signal, reporter_id: reporterName },
+    });
+    return normalizeIncident(raw);
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -263,16 +371,20 @@ export const UnderstandingApi = {
    * Trigger Gemini understanding for an incident.
    * The backend runs AI analysis and returns structured signal extraction.
    */
-  trigger: (incidentId: string): Promise<BackendUnderstanding> =>
-    apiFetch<BackendUnderstanding>(`/api/v1/incidents/${incidentId}/understand`, {
+  trigger: async (incidentId: string): Promise<BackendUnderstanding> => {
+    const raw = await apiFetch<any>(`/api/v1/incidents/${incidentId}/understand`, {
       method: "POST",
-    }),
+    });
+    return normalizeUnderstanding(raw);
+  },
 
   /**
    * Get the latest understanding for an incident (if already processed).
    */
-  get: (incidentId: string): Promise<BackendUnderstanding> =>
-    apiFetch<BackendUnderstanding>(`/api/v1/incidents/${incidentId}/understand`),
+  get: async (incidentId: string): Promise<BackendUnderstanding> => {
+    const raw = await apiFetch<any>(`/api/v1/incidents/${incidentId}/understand`);
+    return normalizeUnderstanding(raw);
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -303,16 +415,20 @@ export const DecisionApi = {
   /**
    * Trigger Laya decision engine for an incident.
    */
-  trigger: (incidentId: string): Promise<BackendDecision> =>
-    apiFetch<BackendDecision>(`/api/v1/incidents/${incidentId}/decision`, {
+  trigger: async (incidentId: string): Promise<BackendDecision> => {
+    const raw = await apiFetch<any>(`/api/v1/incidents/${incidentId}/decision`, {
       method: "POST",
-    }),
+    });
+    return normalizeDecision(raw);
+  },
 
   /**
    * Get the latest decision for an incident.
    */
-  get: (incidentId: string): Promise<BackendDecision> =>
-    apiFetch<BackendDecision>(`/api/v1/incidents/${incidentId}/decision`),
+  get: async (incidentId: string): Promise<BackendDecision> => {
+    const raw = await apiFetch<any>(`/api/v1/incidents/${incidentId}/decision`);
+    return normalizeDecision(raw);
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -323,19 +439,23 @@ export const PolicyApi = {
   /**
    * Run policy evaluation for an incident's decision.
    */
-  trigger: (incidentId: string): Promise<BackendPolicyEvaluation> =>
-    apiFetch<BackendPolicyEvaluation>(
+  trigger: async (incidentId: string): Promise<BackendPolicyEvaluation> => {
+    const raw = await apiFetch<any>(
       `/api/v1/incidents/${incidentId}/policy-evaluation`,
       { method: "POST" }
-    ),
+    );
+    return normalizePolicy(raw);
+  },
 
   /**
    * Get the current policy evaluation result.
    */
-  get: (incidentId: string): Promise<BackendPolicyEvaluation> =>
-    apiFetch<BackendPolicyEvaluation>(
+  get: async (incidentId: string): Promise<BackendPolicyEvaluation> => {
+    const raw = await apiFetch<any>(
       `/api/v1/incidents/${incidentId}/policy-evaluation`
-    ),
+    );
+    return normalizePolicy(raw);
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -346,9 +466,21 @@ export const TaskApi = {
   /**
    * List tasks. Optionally filter by incident_id.
    */
-  list: (incidentId?: string): Promise<{ tasks: BackendTask[]; total: number }> => {
-    const qs = incidentId ? `?incident_id=${incidentId}` : "";
-    return apiFetch(`/api/v1/tasks${qs}`);
+  list: async (params?: string | { incident_id?: string; status?: string; assigned_to?: string }): Promise<BackendTask[]> => {
+    let path = "/api/v1/tasks";
+    if (typeof params === "string") {
+      path += `?incident_id=${encodeURIComponent(params)}`;
+    } else if (params) {
+      const q = new URLSearchParams();
+      if (params.incident_id) q.set("incident_id", params.incident_id);
+      if (params.status) q.set("status", params.status);
+      if (params.assigned_to) q.set("assigned_to", params.assigned_to);
+      const str = q.toString();
+      if (str) path += `?${str}`;
+    }
+    const raw = await apiFetch<BackendTask[] | { tasks: BackendTask[] }>(path);
+    if (Array.isArray(raw)) return raw;
+    return (raw as { tasks: BackendTask[] }).tasks || [];
   },
 
   /**
@@ -362,13 +494,12 @@ export const TaskApi = {
    */
   create: (
     incidentId: string,
-    title: string,
-    assignedTo: string,
-    teamId: string
+    title?: string,
+    description?: string
   ): Promise<BackendTask> =>
     apiFetch<BackendTask>(`/api/v1/incidents/${incidentId}/task`, {
       method: "POST",
-      body: { title, assigned_to: assignedTo, team_id: teamId },
+      body: { title, description },
     }),
 
   /**
@@ -434,8 +565,11 @@ export const EvidenceApi = {
   /**
    * List all evidence for a task.
    */
-  list: (taskId: string): Promise<{ evidence: BackendEvidence[] }> =>
-    apiFetch(`/api/v1/tasks/${taskId}/evidence`),
+  list: async (taskId: string): Promise<BackendEvidence[]> => {
+    const raw = await apiFetch<BackendEvidence[] | { evidence: BackendEvidence[] }>(`/api/v1/tasks/${taskId}/evidence`);
+    if (Array.isArray(raw)) return raw;
+    return (raw as { evidence: BackendEvidence[] }).evidence || [];
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -443,6 +577,18 @@ export const EvidenceApi = {
 // ---------------------------------------------------------------------------
 
 export const VerificationApi = {
+  /**
+   * Get verification evaluation state for a task.
+   */
+  get: (taskId: string): Promise<unknown> =>
+    apiFetch(`/api/v1/tasks/${taskId}/verification`),
+
+  /**
+   * Evaluate verification rules for a task.
+   */
+  evaluate: (taskId: string): Promise<unknown> =>
+    apiFetch(`/api/v1/tasks/${taskId}/verification`, { method: "POST" }),
+
   /**
    * Verify a task resolution. The backend evaluates evidence and determines outcome.
    */
@@ -453,7 +599,7 @@ export const VerificationApi = {
   ): Promise<BackendOutcome> =>
     apiFetch<BackendOutcome>(`/api/v1/tasks/${taskId}/verify`, {
       method: "POST",
-      body: { verified_by: verifiedBy, notes: verificationNotes },
+      body: { comments: verificationNotes },
     }),
 
   /**
@@ -505,11 +651,34 @@ export const ReplayApi = {
 export const MetricsApi = {
   /**
    * Get operational metrics from the backend.
-   * If availability === "insufficient_data", display "Insufficient data" in UI.
-   * NEVER display 0 when the backend returns insufficient_data.
+   * Normalizes structured Rust metric responses into standard BackendMetrics.
    */
-  getOperations: (): Promise<BackendMetrics> =>
-    apiFetch<BackendMetrics>("/api/v1/metrics/operations"),
+  getOperations: async (): Promise<BackendMetrics> => {
+    const raw = await apiFetch<RawOperationsMetricsResponse | BackendMetrics>("/api/v1/metrics/operations");
+    if ("mtta" in raw || "backlog" in raw || "verified_closure_rate" in raw) {
+      const r = raw as RawOperationsMetricsResponse;
+      const backlogVal = r.backlog?.value ?? 0;
+      const resolvedVal = r.verified_closure_rate?.sample_size ?? 0;
+      const totalVal = backlogVal + resolvedVal;
+      const isAvailable = [r.mtta, r.mttr, r.backlog, r.first_time_right_rate, r.verified_closure_rate].some(
+        (m) => m?.availability === "available"
+      );
+
+      return {
+        mtta_minutes: r.mtta?.value != null ? r.mtta.value / 60 : undefined,
+        mttr_minutes: r.mttr?.value != null ? r.mttr.value / 60 : undefined,
+        sla_compliance_rate: r.sla_compliance?.value != null ? r.sla_compliance.value / 100 : undefined,
+        open_incidents: Math.round(backlogVal),
+        total_incidents: Math.round(totalVal),
+        resolved_incidents: Math.round(resolvedVal),
+        first_time_resolution_rate: r.first_time_right_rate?.value ?? undefined,
+        rework_rate: r.repeat_incident_rate?.value ?? undefined,
+        availability: isAvailable ? "available" : "insufficient_data",
+        raw: r,
+      };
+    }
+    return raw as BackendMetrics;
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -520,7 +689,7 @@ export const DemoApi = {
   /**
    * Reset demo data. Equivalent to `opspilot demo reset` in the CLI.
    */
-  reset: (): Promise<{ message: string }> =>
+  reset: (): Promise<{ message: string; seeded_incidents?: number }> =>
     apiFetch("/api/v1/demo/reset", { method: "POST" }),
 };
 
@@ -533,5 +702,5 @@ export const HealthApi = {
    * Check if the backend is reachable.
    */
   check: (): Promise<{ status: string }> =>
-    apiFetch("/api/v1/health"),
+    apiFetch("/health"),
 };

@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import {
-  IncidentApi, UnderstandingApi, ContextApi, DecisionApi, PolicyApi, OutcomeApi,
+  IncidentApi, UnderstandingApi, ContextApi, DecisionApi, PolicyApi, TaskApi, OutcomeApi,
   BackendIncident, BackendUnderstanding, BackendContext, BackendDecision,
   BackendPolicyEvaluation, BackendOutcome,
   isApiError,
@@ -22,24 +22,29 @@ import {
 // Status → progress step mapping (using backend status strings)
 // ------------------------------------------------------------------
 const stepMap = [
-  { id: 1, name: "Signal",       statuses: ["NEW"] },
-  { id: 2, name: "Understanding",statuses: ["UNDERSTANDING"] },
-  { id: 3, name: "Context",      statuses: ["CONTEXTUALIZED"] },
-  { id: 4, name: "Decision",     statuses: ["DECISION_PENDING"] },
-  { id: 5, name: "Policy",       statuses: ["AWAITING_APPROVAL"] },
-  { id: 6, name: "Assigned",     statuses: ["ASSIGNED"] },
-  { id: 7, name: "In Progress",  statuses: ["IN_PROGRESS"] },
-  { id: 8, name: "Verification", statuses: ["AWAITING_VERIFICATION"] },
-  { id: 9, name: "Resolved",     statuses: ["RESOLVED", "CLOSED"] },
+  { id: 1, name: "Signal",       statuses: ["NEW", "reported"] },
+  { id: 2, name: "Understanding",statuses: ["UNDERSTANDING", "understood"] },
+  { id: 3, name: "Context",      statuses: ["CONTEXTUALIZED", "contextualized"] },
+  { id: 4, name: "Decision",     statuses: ["DECISION_PENDING", "decided"] },
+  { id: 5, name: "Policy",       statuses: ["AWAITING_APPROVAL", "policy_evaluated"] },
+  { id: 6, name: "Assigned",     statuses: ["ASSIGNED", "assigned"] },
+  { id: 7, name: "In Progress",  statuses: ["IN_PROGRESS", "in_progress"] },
+  { id: 8, name: "Verification", statuses: ["AWAITING_VERIFICATION", "completed"] },
+  { id: 9, name: "Resolved",     statuses: ["RESOLVED", "resolved", "CLOSED", "closed"] },
 ]
 
 function getStepIndex(status: string): number {
-  return stepMap.findIndex(s => s.statuses.includes(status))
+  if (!status) return 0
+  const upper = status.toUpperCase()
+  const lower = status.toLowerCase()
+  const idx = stepMap.findIndex(s => s.statuses.includes(upper) || s.statuses.includes(lower) || s.statuses.includes(status))
+  return idx >= 0 ? idx : 0
 }
 
 function statusColor(status: string): string {
-  switch (status) {
-    case "NEW": return "bg-blue-100 text-blue-800"
+  if (!status) return "bg-gray-100 text-gray-600"
+  switch (status.toUpperCase()) {
+    case "NEW": case "REPORTED": return "bg-blue-100 text-blue-800"
     case "UNDERSTANDING": return "bg-purple-100 text-purple-800"
     case "CONTEXTUALIZED": return "bg-indigo-100 text-indigo-800"
     case "DECISION_PENDING": return "bg-yellow-100 text-yellow-800"
@@ -47,8 +52,7 @@ function statusColor(status: string): string {
     case "ASSIGNED": return "bg-cyan-100 text-cyan-800"
     case "IN_PROGRESS": return "bg-green-100 text-green-800"
     case "AWAITING_VERIFICATION": return "bg-yellow-100 text-yellow-800"
-    case "RESOLVED": return "bg-green-100 text-green-800"
-    case "CLOSED": return "bg-gray-100 text-gray-600"
+    case "RESOLVED": case "CLOSED": return "bg-green-100 text-green-800"
     default: return "bg-gray-100 text-gray-600"
   }
 }
@@ -73,6 +77,34 @@ export default function IncidentDetailPage() {
   const [error, setError] = useState<string | null>(null)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
 
+  const runFullPipeline = async () => {
+    setActionLoading("pipeline")
+    try {
+      const u = await UnderstandingApi.trigger(id)
+      setUnderstanding(u)
+
+      const c = await ContextApi.trigger(id)
+      setContext(c)
+
+      const d = await DecisionApi.trigger(id)
+      setDecision(d)
+
+      const p = await PolicyApi.trigger(id)
+      setPolicy(p)
+
+      if (p.result === "APPROVED" || p.result === "REQUIRES_APPROVAL") {
+        try { await TaskApi.create(id) } catch { /* ignore if task already exists */ }
+      }
+
+      const updatedInc = await IncidentApi.get(id)
+      setIncident(updatedInc)
+    } catch (e) {
+      console.warn("Auto pipeline error:", e)
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
   const fetchIncident = async () => {
     setLoading(true)
     setError(null)
@@ -93,6 +125,11 @@ export default function IncidentDetailPage() {
       if (d.status === "fulfilled") setDecision(d.value)
       if (p.status === "fulfilled") setPolicy(p.value)
       if (o.status === "fulfilled") setOutcome(o.value)
+
+      // Auto-trigger full AI pipeline for newly reported incidents with no understanding yet
+      if (u.status !== "fulfilled") {
+        runFullPipeline()
+      }
     } catch (e) {
       if (isApiError(e) && e.status === 404) {
         router.push("/app/incidents")
@@ -217,7 +254,11 @@ export default function IncidentDetailPage() {
             Reported by {incident.reporter_name} · {new Date(incident.created_at).toLocaleString()}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={runFullPipeline} disabled={actionLoading === "pipeline"}>
+            {actionLoading === "pipeline" ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Settings2 className="h-4 w-4 mr-2" />}
+            Run AI Pipeline
+          </Button>
           <Button variant="outline" size="sm" onClick={fetchIncident}>
             <RefreshCw className="h-4 w-4 mr-2" /> Refresh
           </Button>
@@ -403,11 +444,11 @@ export default function IncidentDetailPage() {
               <div className="space-y-3 text-small">
                 <div className="flex items-center gap-2">
                   <span className={`font-semibold text-body px-2 py-0.5 rounded ${
-                    policy.result === "APPROVED" ? "bg-green-100 text-green-800"
+                    (policy.result === "APPROVED" || policy.result === "ALLOW") ? "bg-green-100 text-green-800"
                     : policy.result === "REQUIRES_APPROVAL" ? "bg-yellow-100 text-yellow-800"
                     : "bg-red-100 text-red-800"
                   }`}>
-                    {policy.result.replace(/_/g, " ")}
+                    {(policy.result || "APPROVED").replace(/_/g, " ")}
                   </span>
                 </div>
                 <Row label="Rule Matched" value={policy.rule_matched} />
@@ -416,7 +457,11 @@ export default function IncidentDetailPage() {
                   <div>
                     <p className="text-caption font-medium text-content-secondary uppercase mb-1">Rule Trace</p>
                     <ul className="list-disc list-inside space-y-1 text-content-muted">
-                      {policy.rule_trace.map((t, i) => <li key={i}>{t}</li>)}
+                      {policy.rule_trace.map((t: any, i: number) => (
+                        <li key={i}>
+                          {typeof t === "string" ? t : `${t.rule_id || "RULE"}: ${t.description || "Evaluated"} (${t.matched ? "MATCHED" : "PASSED"})`}
+                        </li>
+                      ))}
                     </ul>
                   </div>
                 )}

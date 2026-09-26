@@ -37,7 +37,7 @@ export default function TasksPage() {
     setLoading(true); setError(null)
     try {
       const data = await TaskApi.list()
-      setTasks((data as { tasks: BackendTask[] }).tasks || [])
+      setTasks(Array.isArray(data) ? data : (data as { tasks: BackendTask[] }).tasks || [])
     } catch (e) {
       setError(isApiError(e) ? e.message : "Could not load tasks from backend.")
     } finally { setLoading(false) }
