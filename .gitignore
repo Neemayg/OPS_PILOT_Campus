@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+target/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Builds & Outputs
+.next/
+out/
+build/
+dist/
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.pem
+
+# Data & Uploads
+data/uploads/*
+!data/uploads/.gitkeep
+
+# IDEs & System
+.DS_Store
+.idea/
+.vscode/
+*.swp
