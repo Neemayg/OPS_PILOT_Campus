@@ -42,7 +42,8 @@ impl<'a> EntityResolver<'a> {
 
         // Check exact match or alias match
         for entity in self.registry.entities.values() {
-            if entity.name.to_lowercase() == query_lower || entity.id.to_lowercase() == query_lower {
+            if entity.name.to_lowercase() == query_lower || entity.id.to_lowercase() == query_lower
+            {
                 return Some(ResolvedEntity {
                     entity_id: entity.id.clone(),
                     entity_type: entity.entity_type.clone(),
@@ -53,10 +54,17 @@ impl<'a> EntityResolver<'a> {
             }
 
             for alias in &entity.aliases {
-                if alias.to_lowercase() == query_lower || query_lower.contains(&alias.to_lowercase()) {
+                if alias.to_lowercase() == query_lower
+                    || query_lower.contains(&alias.to_lowercase())
+                {
                     // Check location constraint if provided
-                    let conf = if let (Some(loc), Some(e_loc)) = (location_id, &entity.location_id) {
-                        if loc == e_loc { 0.98 } else { 0.85 }
+                    let conf = if let (Some(loc), Some(e_loc)) = (location_id, &entity.location_id)
+                    {
+                        if loc == e_loc {
+                            0.98
+                        } else {
+                            0.85
+                        }
                     } else {
                         0.90
                     };
@@ -66,7 +74,11 @@ impl<'a> EntityResolver<'a> {
                         entity_type: entity.entity_type.clone(),
                         name: entity.name.clone(),
                         confidence: conf,
-                        match_type: if location_id.is_some() { "location_constrained".to_string() } else { "alias".to_string() },
+                        match_type: if location_id.is_some() {
+                            "location_constrained".to_string()
+                        } else {
+                            "alias".to_string()
+                        },
                     });
                 }
             }

@@ -19,7 +19,9 @@ pub async fn create_incident(
 ) -> Result<Json<IncidentResponse>, AppError> {
     let raw_signal = payload.raw_signal.trim();
     if raw_signal.is_empty() {
-        return Err(AppError::BadRequest("raw_signal cannot be empty".to_string()));
+        return Err(AppError::BadRequest(
+            "raw_signal cannot be empty".to_string(),
+        ));
     }
 
     let rand_num: u32 = {

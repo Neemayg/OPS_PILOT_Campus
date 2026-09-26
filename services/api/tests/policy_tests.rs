@@ -1,12 +1,12 @@
+use axum::{
+    body::Body,
+    http::{Request, StatusCode},
+};
 use opspilot_api::config::Config;
 use opspilot_api::db::init_db;
 use opspilot_api::domain::policy::PolicyEvaluationInput;
 use opspilot_api::http::create_router;
 use opspilot_api::policy::evaluator::PolicyEvaluator;
-use axum::{
-    body::Body,
-    http::{Request, StatusCode},
-};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tower::ServiceExt;
@@ -61,7 +61,9 @@ fn test_invariant_4_unknown_action_cannot_be_permitted() {
 
     let result = PolicyEvaluator::evaluate(&input);
     assert_eq!(result.result, "CLARIFICATION_REQUIRED");
-    assert!(!result.permitted_actions.contains(&"INVALID_UNKNOWN_ACTION_99".to_string()));
+    assert!(!result
+        .permitted_actions
+        .contains(&"INVALID_UNKNOWN_ACTION_99".to_string()));
 }
 
 #[test]
@@ -189,7 +191,12 @@ fn test_invariant_11_no_unauthorized_actor_can_ever_receive_allow_for_any_action
 
     for action in actions {
         // Test with a completely unauthorized actor ("STUDENT" attempting privileged actions)
-        if action == "CREATE_TASK" || action == "ASSIGN_TASK" || action == "NOTIFY_ASSIGNEE" || action == "ESCALATE_INCIDENT" || action == "CLOSE_INCIDENT" {
+        if action == "CREATE_TASK"
+            || action == "ASSIGN_TASK"
+            || action == "NOTIFY_ASSIGNEE"
+            || action == "ESCALATE_INCIDENT"
+            || action == "CLOSE_INCIDENT"
+        {
             let input = PolicyEvaluationInput {
                 incident_id: "OP-INV11".to_string(),
                 decision_id: "dec-INV11".to_string(),
@@ -335,10 +342,15 @@ async fn test_slice_e_http_endpoints_and_prerequisites() {
         .method("POST")
         .uri("/api/v1/incidents")
         .header("content-type", "application/json")
-        .body(Body::from(json!({"raw_signal": "Sparks and smoke coming from electrical DB box in Block B"}).to_string()))
+        .body(Body::from(
+            json!({"raw_signal": "Sparks and smoke coming from electrical DB box in Block B"})
+                .to_string(),
+        ))
         .unwrap();
     let res = app.oneshot(req).await.unwrap();
-    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let inc: Value = serde_json::from_slice(&bytes).unwrap();
     let inc_id = inc["id"].as_str().unwrap();
 
@@ -354,15 +366,27 @@ async fn test_slice_e_http_endpoints_and_prerequisites() {
 
     // 3. Populate Prerequisites: Gemini -> Context -> Decision
     let app = create_router(pool.clone(), config.clone());
-    let req = Request::builder().method("POST").uri(format!("/api/v1/incidents/{}/understand", inc_id)).body(Body::empty()).unwrap();
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!("/api/v1/incidents/{}/understand", inc_id))
+        .body(Body::empty())
+        .unwrap();
     let _ = app.oneshot(req).await.unwrap();
 
     let app = create_router(pool.clone(), config.clone());
-    let req = Request::builder().method("POST").uri(format!("/api/v1/incidents/{}/context", inc_id)).body(Body::empty()).unwrap();
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!("/api/v1/incidents/{}/context", inc_id))
+        .body(Body::empty())
+        .unwrap();
     let _ = app.oneshot(req).await.unwrap();
 
     let app = create_router(pool.clone(), config.clone());
-    let req = Request::builder().method("POST").uri(format!("/api/v1/incidents/{}/decision", inc_id)).body(Body::empty()).unwrap();
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!("/api/v1/incidents/{}/decision", inc_id))
+        .body(Body::empty())
+        .unwrap();
     let _ = app.oneshot(req).await.unwrap();
 
     // 4. Policy Evaluation Success
@@ -374,22 +398,32 @@ async fn test_slice_e_http_endpoints_and_prerequisites() {
         .unwrap();
     let res = app.oneshot(req).await.unwrap();
     assert_eq!(res.status(), StatusCode::OK);
-    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let pol_res: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(pol_res["incident_id"], inc_id);
     assert_eq!(pol_res["policy_version"], "POL-CAMPUSOPS-v1.0");
 
     // 5. Retrieve Policy Evaluation
     let app = create_router(pool.clone(), config.clone());
-    let req = Request::builder().uri(format!("/api/v1/incidents/{}/policy-evaluation", inc_id)).body(Body::empty()).unwrap();
+    let req = Request::builder()
+        .uri(format!("/api/v1/incidents/{}/policy-evaluation", inc_id))
+        .body(Body::empty())
+        .unwrap();
     let res = app.oneshot(req).await.unwrap();
     assert_eq!(res.status(), StatusCode::OK);
 
     // 6. Invariant Check: Incident status remains 'reported'
     let app = create_router(pool.clone(), config.clone());
-    let req = Request::builder().uri(format!("/api/v1/incidents/{}", inc_id)).body(Body::empty()).unwrap();
+    let req = Request::builder()
+        .uri(format!("/api/v1/incidents/{}", inc_id))
+        .body(Body::empty())
+        .unwrap();
     let res = app.oneshot(req).await.unwrap();
-    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let final_inc: Value = serde_json::from_slice(&bytes).unwrap();
     assert_eq!(final_inc["status"], "reported");
 }

@@ -41,14 +41,17 @@ impl VerificationEngine {
 
         // 2. Check for required evidence types (PHOTO & CHECKLIST/NOTE)
         let has_photo = evidence_list.iter().any(|e| e.evidence_type == "PHOTO");
-        let has_checklist_or_note = evidence_list.iter().any(|e| e.evidence_type == "CHECKLIST" || e.evidence_type == "NOTE");
+        let has_checklist_or_note = evidence_list
+            .iter()
+            .any(|e| e.evidence_type == "CHECKLIST" || e.evidence_type == "NOTE");
 
         if !has_photo && !has_checklist_or_note {
             rule_trace.push(VerificationRuleTraceItem {
                 rule_id: "VERIF-RULE-002".to_string(),
                 description: "Required Evidence Types Check".to_string(),
                 matched: true,
-                effect: "EVIDENCE_INCOMPLETE: Missing required photo or checklist evidence".to_string(),
+                effect: "EVIDENCE_INCOMPLETE: Missing required photo or checklist evidence"
+                    .to_string(),
             });
             return VerificationEvaluationResult {
                 result: VerificationResultEnum::EvidenceIncomplete,
@@ -69,8 +72,14 @@ impl VerificationEngine {
                     if let Some(items) = val.get("items").and_then(|i| i.as_array()) {
                         for item in items {
                             total_items += 1;
-                            let req = item.get("required").and_then(|r| r.as_bool()).unwrap_or(false);
-                            let comp = item.get("completed").and_then(|c| c.as_bool()).unwrap_or(false);
+                            let req = item
+                                .get("required")
+                                .and_then(|r| r.as_bool())
+                                .unwrap_or(false);
+                            let comp = item
+                                .get("completed")
+                                .and_then(|c| c.as_bool())
+                                .unwrap_or(false);
                             if comp {
                                 completed_items += 1;
                             } else if req {
@@ -87,7 +96,8 @@ impl VerificationEngine {
                 rule_id: "VERIF-RULE-003".to_string(),
                 description: "Mandatory SOP Checklist Completion Check".to_string(),
                 matched: true,
-                effect: "EVIDENCE_INCOMPLETE: Mandatory checklist items remain incomplete".to_string(),
+                effect: "EVIDENCE_INCOMPLETE: Mandatory checklist items remain incomplete"
+                    .to_string(),
             });
             return VerificationEvaluationResult {
                 result: VerificationResultEnum::EvidenceIncomplete,
@@ -106,7 +116,9 @@ impl VerificationEngine {
         let mut contradiction_details = Vec::new();
 
         for analysis in evidence_analyses {
-            if let Ok(contradictions) = serde_json::from_str::<Vec<String>>(&analysis.contradictions) {
+            if let Ok(contradictions) =
+                serde_json::from_str::<Vec<String>>(&analysis.contradictions)
+            {
                 if !contradictions.is_empty() {
                     has_contradiction = true;
                     contradiction_details.extend(contradictions);
@@ -119,7 +131,10 @@ impl VerificationEngine {
                 rule_id: "VERIF-RULE-004".to_string(),
                 description: "Contradictory Evidence Analysis Check".to_string(),
                 matched: true,
-                effect: format!("REWORK_REQUIRED: Contradictions detected ({})", contradiction_details.join("; ")),
+                effect: format!(
+                    "REWORK_REQUIRED: Contradictions detected ({})",
+                    contradiction_details.join("; ")
+                ),
             });
             return VerificationEvaluationResult {
                 result: VerificationResultEnum::ReworkRequired,
@@ -132,14 +147,17 @@ impl VerificationEngine {
         }
 
         // 5. Safety Critical or Supervisor Approval Gate
-        let requires_approval = is_safety_critical || policy_result == "REQUIRES_APPROVAL" || task.required_role.contains("SUPERVISOR");
+        let requires_approval = is_safety_critical
+            || policy_result == "REQUIRES_APPROVAL"
+            || task.required_role.contains("SUPERVISOR");
 
         if requires_approval {
             rule_trace.push(VerificationRuleTraceItem {
                 rule_id: "VERIF-RULE-005".to_string(),
                 description: "Supervisor Verification Signoff Required".to_string(),
                 matched: true,
-                effect: "READY_FOR_APPROVAL: Evidence complete, awaiting supervisor signoff".to_string(),
+                effect: "READY_FOR_APPROVAL: Evidence complete, awaiting supervisor signoff"
+                    .to_string(),
             });
             return VerificationEvaluationResult {
                 result: VerificationResultEnum::ReadyForApproval,

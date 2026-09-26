@@ -38,8 +38,10 @@ pub async fn understand_incident(
     let und_id = format!("und-{}", Uuid::new_v4().to_string()[..8].to_string());
     let now = Utc::now().to_rfc3339();
 
-    let loc_json = serde_json::to_string(&payload.location_candidate).unwrap_or_else(|_| "{}".to_string());
-    let ast_json = serde_json::to_string(&payload.asset_candidate).unwrap_or_else(|_| "{}".to_string());
+    let loc_json =
+        serde_json::to_string(&payload.location_candidate).unwrap_or_else(|_| "{}".to_string());
+    let ast_json =
+        serde_json::to_string(&payload.asset_candidate).unwrap_or_else(|_| "{}".to_string());
     let payload_json = serde_json::to_string(&payload).unwrap_or_else(|_| "{}".to_string());
 
     sqlx::query(
@@ -127,9 +129,11 @@ pub async fn get_understanding(
 
     match row {
         Some(r) => {
-            let loc_cand: Option<CandidateEntity> = serde_json::from_str(&r.location_candidate).ok();
+            let loc_cand: Option<CandidateEntity> =
+                serde_json::from_str(&r.location_candidate).ok();
             let ast_cand: Option<CandidateEntity> = serde_json::from_str(&r.asset_candidate).ok();
-            let payload_val: serde_json::Value = serde_json::from_str(&r.structured_payload).unwrap_or_default();
+            let payload_val: serde_json::Value =
+                serde_json::from_str(&r.structured_payload).unwrap_or_default();
 
             Ok(Json(IncidentUnderstandingResponse {
                 id: r.id,

@@ -24,9 +24,8 @@ impl<'a> ContextBuilder<'a> {
         let loc_cand = understanding.and_then(|u| u.location_candidate.as_ref());
         let asset_cand = understanding.and_then(|u| u.asset_candidate.as_ref());
 
-        let resolved_location = loc_cand.and_then(|c| {
-            resolver.resolve_entity(&c.raw_text, c.candidate_id.as_deref(), None)
-        });
+        let resolved_location = loc_cand
+            .and_then(|c| resolver.resolve_entity(&c.raw_text, c.candidate_id.as_deref(), None));
 
         let loc_id_ref = resolved_location.as_ref().map(|r| r.entity_id.as_str());
 
@@ -43,7 +42,8 @@ impl<'a> ContextBuilder<'a> {
         }
 
         // Hardcode fallback resolution for sample incident scenarios
-        if resolved_entities.is_empty() && (raw_signal.contains("204") || raw_signal.contains("AC")) {
+        if resolved_entities.is_empty() && (raw_signal.contains("204") || raw_signal.contains("AC"))
+        {
             resolved_entities.push(json!({
                 "entity_id": "loc-room-204",
                 "entity_type": "location",

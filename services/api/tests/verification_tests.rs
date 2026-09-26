@@ -46,7 +46,9 @@ async fn send_req(
     let req = builder.body(req_body).unwrap();
     let response = app.oneshot(req).await.unwrap();
     let status = response.status();
-    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let val: Value = if body_bytes.is_empty() {
         json!({})
     } else {
@@ -81,13 +83,40 @@ async fn seed_task_awaiting_verification(
     let inc_id = inc["id"].as_str().unwrap().to_string();
 
     // 2. Understand
-    send_req(pool, config, "POST", &format!("/api/v1/incidents/{}/understand", inc_id), None, None, None).await;
+    send_req(
+        pool,
+        config,
+        "POST",
+        &format!("/api/v1/incidents/{}/understand", inc_id),
+        None,
+        None,
+        None,
+    )
+    .await;
 
     // 3. Context
-    send_req(pool, config, "POST", &format!("/api/v1/incidents/{}/context", inc_id), None, None, None).await;
+    send_req(
+        pool,
+        config,
+        "POST",
+        &format!("/api/v1/incidents/{}/context", inc_id),
+        None,
+        None,
+        None,
+    )
+    .await;
 
     // 4. Decision
-    send_req(pool, config, "POST", &format!("/api/v1/incidents/{}/decision", inc_id), None, None, None).await;
+    send_req(
+        pool,
+        config,
+        "POST",
+        &format!("/api/v1/incidents/{}/decision", inc_id),
+        None,
+        None,
+        None,
+    )
+    .await;
 
     // 5. Policy Evaluation
     send_req(
@@ -172,7 +201,8 @@ async fn seed_task_awaiting_verification(
 #[tokio::test]
 async fn test_slice_g_full_verification_and_resolution_flow() {
     let (pool, config) = setup_test_db().await;
-    let (incident_id, task_id) = seed_task_awaiting_verification(&pool, &config, "Water leak in HVAC room 301").await;
+    let (incident_id, task_id) =
+        seed_task_awaiting_verification(&pool, &config, "Water leak in HVAC room 301").await;
 
     // 1. Submit Photo Evidence
     let dummy_img_b64 = base64::Engine::encode(
@@ -271,7 +301,8 @@ async fn test_slice_g_full_verification_and_resolution_flow() {
 #[tokio::test]
 async fn test_incomplete_evidence_verification() {
     let (pool, config) = setup_test_db().await;
-    let (_, task_id) = seed_task_awaiting_verification(&pool, &config, "HVAC fan motor check water leak").await;
+    let (_, task_id) =
+        seed_task_awaiting_verification(&pool, &config, "HVAC fan motor check water leak").await;
 
     // Evaluate verification with NO evidence submitted
     let (status, vrf_eval) = send_req(
@@ -306,7 +337,8 @@ async fn test_incomplete_evidence_verification() {
 #[tokio::test]
 async fn test_contradictory_evidence_rework_flow() {
     let (pool, config) = setup_test_db().await;
-    let (incident_id, task_id) = seed_task_awaiting_verification(&pool, &config, "HVAC water leak in room 102").await;
+    let (incident_id, task_id) =
+        seed_task_awaiting_verification(&pool, &config, "HVAC water leak in room 102").await;
 
     // Submit evidence with contradictory note metadata ("wet and dry")
     let (status, _) = send_req(
@@ -374,7 +406,8 @@ async fn test_contradictory_evidence_rework_flow() {
 #[tokio::test]
 async fn test_unauthorized_verifier_rejection() {
     let (pool, config) = setup_test_db().await;
-    let (_, task_id) = seed_task_awaiting_verification(&pool, &config, "HVAC filter replacement leak").await;
+    let (_, task_id) =
+        seed_task_awaiting_verification(&pool, &config, "HVAC filter replacement leak").await;
 
     // Student attempting to verify task
     let (status, _) = send_req(
@@ -394,7 +427,8 @@ async fn test_unauthorized_verifier_rejection() {
 #[tokio::test]
 async fn test_file_upload_mime_validation() {
     let (pool, config) = setup_test_db().await;
-    let (_, task_id) = seed_task_awaiting_verification(&pool, &config, "HVAC maintenance leak").await;
+    let (_, task_id) =
+        seed_task_awaiting_verification(&pool, &config, "HVAC maintenance leak").await;
 
     // Upload unsupported MIME type
     let (status, _) = send_req(

@@ -20,7 +20,13 @@ impl LocalEvidenceStorage {
     fn sanitize_name(filename: &str) -> String {
         let clean: String = filename
             .chars()
-            .map(|c| if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' })
+            .map(|c| {
+                if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect();
         if clean.is_empty() {
             "evidence_file.bin".to_string()
@@ -50,9 +56,9 @@ impl EvidenceStorage for LocalEvidenceStorage {
         let rel_dir = format!("{}/{}", incident_id, task_id);
         let target_dir = self.base_dir.join(&rel_dir);
 
-        fs::create_dir_all(&target_dir)
-            .await
-            .map_err(|e| AppError::Internal(format!("Failed to create storage directory: {}", e)))?;
+        fs::create_dir_all(&target_dir).await.map_err(|e| {
+            AppError::Internal(format!("Failed to create storage directory: {}", e))
+        })?;
 
         let target_filename = format!("{}_{}", evidence_id, safe_name);
         let full_path = target_dir.join(&target_filename);
@@ -70,7 +76,10 @@ impl EvidenceStorage for LocalEvidenceStorage {
     async fn read_file(&self, storage_ref: &str) -> Result<Vec<u8>, AppError> {
         let full_path = self.base_dir.join(storage_ref);
         if !full_path.exists() {
-            return Err(AppError::NotFound(format!("Evidence file {} not found", storage_ref)));
+            return Err(AppError::NotFound(format!(
+                "Evidence file {} not found",
+                storage_ref
+            )));
         }
 
         fs::read(&full_path)

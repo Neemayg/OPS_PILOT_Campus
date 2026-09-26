@@ -1,15 +1,17 @@
-use axum::{
-    extract::{Path, State},
-    Json,
-};
 use crate::config::Config;
 use crate::db::DbPool;
-use crate::domain::memory::{AssetHistoryResponse, IncidentReplayResponse, LocationHistoryResponse, RecurrenceInfo};
+use crate::domain::memory::{
+    AssetHistoryResponse, IncidentReplayResponse, LocationHistoryResponse, RecurrenceInfo,
+};
 use crate::domain::outcome::OutcomeResponse;
 use crate::errors::AppError;
 use crate::workflow::memory_service::OperationalMemoryService;
 use crate::workflow::outcome_service::OutcomeService;
 use crate::workflow::replay_service::AuditReplayService;
+use axum::{
+    extract::{Path, State},
+    Json,
+};
 use std::sync::Arc;
 
 pub async fn get_incident_replay(

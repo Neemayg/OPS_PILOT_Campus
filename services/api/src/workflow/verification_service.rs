@@ -38,7 +38,9 @@ impl VerificationWorkflowService {
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
 
         // Validate state
         if task.status == "pending_approval" || task.status == "verified" {
@@ -72,16 +74,26 @@ impl VerificationWorkflowService {
             )));
         }
 
-        let evidence_id = format!("EV-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+        let evidence_id = format!(
+            "EV-{}",
+            &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
+        );
         let checksum = LocalEvidenceStorage::compute_sha256(file_bytes);
         let storage = LocalEvidenceStorage::new(&config.knowledge_base_dir); // Stores under uploads
 
         let storage_ref = storage
-            .store_file(&task.incident_id, task_id, &evidence_id, filename, file_bytes)
+            .store_file(
+                &task.incident_id,
+                task_id,
+                &evidence_id,
+                filename,
+                file_bytes,
+            )
             .await?;
 
         let now = Utc::now().to_rfc3339();
-        let metadata_str = serde_json::to_string(&metadata_val).unwrap_or_else(|_| "{}".to_string());
+        let metadata_str =
+            serde_json::to_string(&metadata_val).unwrap_or_else(|_| "{}".to_string());
 
         let mut tx = pool.begin().await?;
 
@@ -144,7 +156,10 @@ impl VerificationWorkflowService {
             )
             .await?;
 
-        let analysis_id = format!("EVA-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+        let analysis_id = format!(
+            "EVA-{}",
+            &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
+        );
         let obs_json = serde_json::to_string(&analysis_res.observations).unwrap_or_default();
         let comp_json = serde_json::to_string(&analysis_res.completion_cues).unwrap_or_default();
         let risk_json = serde_json::to_string(&analysis_res.risk_cues).unwrap_or_default();
@@ -202,7 +217,10 @@ impl VerificationWorkflowService {
         Self::get_evidence_by_id(pool, &evidence_id).await
     }
 
-    pub async fn get_evidence_by_id(pool: &DbPool, evidence_id: &str) -> Result<EvidenceResponse, AppError> {
+    pub async fn get_evidence_by_id(
+        pool: &DbPool,
+        evidence_id: &str,
+    ) -> Result<EvidenceResponse, AppError> {
         let ev = sqlx::query_as::<_, EvidenceRow>("SELECT * FROM evidence WHERE id = ?")
             .bind(evidence_id)
             .fetch_optional(pool)
@@ -230,7 +248,8 @@ impl VerificationWorkflowService {
             created_at: r.created_at,
         });
 
-        let metadata_val: serde_json::Value = serde_json::from_str(&ev.metadata).unwrap_or(json!({}));
+        let metadata_val: serde_json::Value =
+            serde_json::from_str(&ev.metadata).unwrap_or(json!({}));
 
         Ok(EvidenceResponse {
             id: ev.id,
@@ -249,11 +268,16 @@ impl VerificationWorkflowService {
         })
     }
 
-    pub async fn list_evidence_for_task(pool: &DbPool, task_id: &str) -> Result<Vec<EvidenceResponse>, AppError> {
-        let rows = sqlx::query_as::<_, (String,)>("SELECT id FROM evidence WHERE task_id = ? ORDER BY submitted_at ASC")
-            .bind(task_id)
-            .fetch_all(pool)
-            .await?;
+    pub async fn list_evidence_for_task(
+        pool: &DbPool,
+        task_id: &str,
+    ) -> Result<Vec<EvidenceResponse>, AppError> {
+        let rows = sqlx::query_as::<_, (String,)>(
+            "SELECT id FROM evidence WHERE task_id = ? ORDER BY submitted_at ASC",
+        )
+        .bind(task_id)
+        .fetch_all(pool)
+        .await?;
 
         let mut results = Vec::new();
         for (id,) in rows {
@@ -273,7 +297,9 @@ impl VerificationWorkflowService {
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
 
         let policy_eval = sqlx::query_as::<_, IncidentPolicyEvaluationRow>(
             "SELECT * FROM incident_policy_evaluations WHERE id = ?",
@@ -281,7 +307,11 @@ impl VerificationWorkflowService {
         .bind(&task.policy_evaluation_id)
         .fetch_optional(pool)
         .await?
-        .ok_or_else(|| AppError::UnprocessableEntity("POLICY_STALE: Linked policy evaluation not found".to_string()))?;
+        .ok_or_else(|| {
+            AppError::UnprocessableEntity(
+                "POLICY_STALE: Linked policy evaluation not found".to_string(),
+            )
+        })?;
 
         let incident = sqlx::query_as::<_, Incident>(
             "SELECT id, raw_signal, reporter_id, location_id, asset_id, status, created_at, updated_at FROM incidents WHERE id = ?",
@@ -292,7 +322,9 @@ impl VerificationWorkflowService {
         .ok_or_else(|| AppError::NotFound(format!("Incident {} not found", task.incident_id)))?;
 
         let raw_lower = incident.raw_signal.to_lowercase();
-        let is_safety_critical = raw_lower.contains("spark") || raw_lower.contains("fire") || raw_lower.contains("chemical");
+        let is_safety_critical = raw_lower.contains("spark")
+            || raw_lower.contains("fire")
+            || raw_lower.contains("chemical");
 
         let evidence_list = sqlx::query_as::<_, EvidenceRow>(
             "SELECT * FROM evidence WHERE task_id = ? ORDER BY submitted_at ASC",
@@ -316,11 +348,15 @@ impl VerificationWorkflowService {
             is_safety_critical,
         );
 
-        let verif_id = format!("VRF-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+        let verif_id = format!(
+            "VRF-{}",
+            &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
+        );
         let now = Utc::now().to_rfc3339();
         let rule_trace_json = serde_json::to_string(&eval_result.rule_trace).unwrap_or_default();
         let ev_ids_json = serde_json::to_string(&eval_result.evidence_ids).unwrap_or_default();
-        let chk_status_json = serde_json::to_string(&eval_result.checklist_status).unwrap_or_default();
+        let chk_status_json =
+            serde_json::to_string(&eval_result.checklist_status).unwrap_or_default();
 
         let mut tx = pool.begin().await?;
 
@@ -401,7 +437,9 @@ impl VerificationWorkflowService {
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
 
         if task.status == "verified" {
             return TaskWorkflowService::get_task_by_id(pool, task_id).await;
@@ -409,14 +447,20 @@ impl VerificationWorkflowService {
 
         // Run evaluation
         let verif_eval = Self::evaluate_verification(pool, _config, task_id).await?;
-        if verif_eval.result == "EVIDENCE_INCOMPLETE" || verif_eval.result == "REWORK_REQUIRED" || verif_eval.result == "REJECTED" {
+        if verif_eval.result == "EVIDENCE_INCOMPLETE"
+            || verif_eval.result == "REWORK_REQUIRED"
+            || verif_eval.result == "REJECTED"
+        {
             return Err(AppError::Conflict(format!(
                 "VERIFICATION_FAILED: Cannot approve task verification with result '{}'",
                 verif_eval.result
             )));
         }
 
-        let approval_verif_id = format!("VRF-APP-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+        let approval_verif_id = format!(
+            "VRF-APP-{}",
+            &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
+        );
         let now = Utc::now().to_rfc3339();
 
         let mut tx = pool.begin().await?;
@@ -546,9 +590,14 @@ impl VerificationWorkflowService {
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
 
-        let rework_verif_id = format!("VRF-REW-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+        let rework_verif_id = format!(
+            "VRF-REW-{}",
+            &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
+        );
         let now = Utc::now().to_rfc3339();
 
         let mut tx = pool.begin().await?;

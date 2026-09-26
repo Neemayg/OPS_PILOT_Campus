@@ -94,9 +94,11 @@ pub struct VerificationResponse {
 
 impl From<VerificationRow> for VerificationResponse {
     fn from(row: VerificationRow) -> Self {
-        let rule_trace: Vec<VerificationRuleTraceItem> = serde_json::from_str(&row.rule_trace).unwrap_or_default();
+        let rule_trace: Vec<VerificationRuleTraceItem> =
+            serde_json::from_str(&row.rule_trace).unwrap_or_default();
         let evidence_ids: Vec<String> = serde_json::from_str(&row.evidence_ids).unwrap_or_default();
-        let checklist_status: serde_json::Value = serde_json::from_str(&row.checklist_status).unwrap_or(serde_json::Value::Null);
+        let checklist_status: serde_json::Value =
+            serde_json::from_str(&row.checklist_status).unwrap_or(serde_json::Value::Null);
 
         Self {
             id: row.id,

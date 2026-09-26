@@ -25,17 +25,23 @@ impl Config {
             .unwrap_or(8000);
 
         let gemini_api_key = env::var("GEMINI_API_KEY").unwrap_or_else(|_| "mock_key".to_string());
-        let gemini_model = env::var("GEMINI_MODEL").unwrap_or_else(|_| "gemini-2.0-flash".to_string());
+        let gemini_model =
+            env::var("GEMINI_MODEL").unwrap_or_else(|_| "gemini-2.0-flash".to_string());
 
         let gemini_project_ids = env::var("GEMINI_PROJECT_IDS")
             .map(|s| s.split(',').map(|p| p.trim().to_string()).collect())
-            .unwrap_or_else(|_| vec!["opspilot-core-prod-01".to_string(), "opspilot-core-prod-02".to_string()]);
+            .unwrap_or_else(|_| {
+                vec![
+                    "opspilot-core-prod-01".to_string(),
+                    "opspilot-core-prod-02".to_string(),
+                ]
+            });
 
-        let laya_service_url = env::var("LAYA_SERVICE_URL")
-            .unwrap_or_else(|_| "http://localhost:8001".to_string());
+        let laya_service_url =
+            env::var("LAYA_SERVICE_URL").unwrap_or_else(|_| "http://localhost:8001".to_string());
 
-        let knowledge_base_dir = env::var("KNOWLEDGE_BASE_DIR")
-            .unwrap_or_else(|_| "../../knowledge/okf".to_string());
+        let knowledge_base_dir =
+            env::var("KNOWLEDGE_BASE_DIR").unwrap_or_else(|_| "../../knowledge/okf".to_string());
 
         Config {
             database_url,

@@ -46,7 +46,8 @@ pub async fn build_context(
     let registry = KnowledgeRegistry::load_from_dir(&config.knowledge_base_dir);
     let builder = ContextBuilder::new(&registry);
 
-    let bundle = builder.build_context_bundle(&id, &incident.raw_signal, understanding_payload.as_ref());
+    let bundle =
+        builder.build_context_bundle(&id, &incident.raw_signal, understanding_payload.as_ref());
 
     let ctx_id = format!("ctx-{}", Uuid::new_v4().to_string()[..8].to_string());
     let now = Utc::now().to_rfc3339();

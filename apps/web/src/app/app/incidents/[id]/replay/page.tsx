@@ -3,71 +3,131 @@
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { ChevronRight, Play, Pause, SkipBack, SkipForward, Rewind, FastForward, Activity, User, FileText, CheckCircle, Clock } from "lucide-react"
+import {
+  ChevronRight, Play, Pause, SkipBack, SkipForward,
+  Rewind, FastForward, Activity, User, FileText,
+  CheckCircle, Clock, AlertTriangle, Loader2,
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import { useOpsStore } from "@/domain/store"
+import { ReplayApi, BackendReplayEvent, isApiError } from "@/domain/api/client"
+
+// Map event type to icon
+function eventIcon(type: string) {
+  if (type.includes("CREATED") || type.includes("SIGNAL")) return <Activity className="h-4 w-4" />
+  if (type.includes("VERIFIED") || type.includes("RESOLVED") || type.includes("OUTCOME")) return <CheckCircle className="h-4 w-4 text-green-600" />
+  if (type.includes("TASK") || type.includes("EVIDENCE")) return <FileText className="h-4 w-4" />
+  if (type.includes("APPROVED") || type.includes("ASSIGNED")) return <User className="h-4 w-4" />
+  return <Clock className="h-4 w-4" />
+}
+
+// Format duration in seconds to human-readable
+function formatDuration(seconds?: number): string {
+  if (!seconds) return "N/A"
+  if (seconds < 60) return `${seconds}s`
+  const mins = Math.floor(seconds / 60)
+  if (mins < 60) return `${mins}m ${seconds % 60}s`
+  return `${Math.floor(mins / 60)}h ${mins % 60}m`
+}
 
 export default function IncidentReplayPage() {
   const router = useRouter()
   const params = useParams()
   const id = params.id as string
-  
-  const incident = useOpsStore(state => state.incidents[id])
-  const events = incident?.events || []
-  
+
+  const [replay, setReplay] = useState<{ events: BackendReplayEvent[]; total_events: number; duration_seconds?: number } | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [currentIndex, setCurrentIndex] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [playbackSpeed, setPlaybackSpeed] = useState(1000)
 
-  // Redirect if not found
   useEffect(() => {
-    if (!incident) {
-      router.push("/app")
+    const fetchReplay = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        const data = await ReplayApi.get(id)
+        setReplay(data)
+      } catch (e) {
+        if (isApiError(e) && e.status === 404) {
+          router.push("/app/incidents")
+        } else {
+          setError(isApiError(e) ? e.message : "Could not load replay from backend.")
+        }
+      } finally {
+        setLoading(false)
+      }
     }
-  }, [incident, router])
+    fetchReplay()
+  }, [id, router])
 
   // Playback loop
   useEffect(() => {
     let interval: NodeJS.Timeout
-    if (isPlaying && currentIndex < events.length - 1) {
+    if (replay && isPlaying && currentIndex < replay.events.length - 1) {
       interval = setInterval(() => {
         setCurrentIndex(prev => {
-          if (prev >= events.length - 1) {
+          if (prev >= replay.events.length - 1) {
             setIsPlaying(false)
             return prev
           }
           return prev + 1
         })
       }, playbackSpeed)
-    } else if (currentIndex >= events.length - 1) {
+    } else if (replay && currentIndex >= replay.events.length - 1) {
       setIsPlaying(false)
     }
     return () => clearInterval(interval)
-  }, [isPlaying, currentIndex, events.length, playbackSpeed])
+  }, [isPlaying, currentIndex, replay, playbackSpeed])
 
-  if (!incident) return null
+  if (loading) {
+    return (
+      <div className="max-w-7xl mx-auto flex items-center justify-center h-64">
+        <Loader2 className="h-6 w-6 animate-spin text-content-muted mr-3" />
+        <span className="text-content-secondary">Loading replay from backend…</span>
+      </div>
+    )
+  }
 
-  const handlePlayPause = () => setIsPlaying(!isPlaying)
-  const handleNext = () => setCurrentIndex(Math.min(currentIndex + 1, events.length - 1))
-  const handlePrev = () => setCurrentIndex(Math.max(currentIndex - 1, 0))
-  const handleReset = () => { setIsPlaying(false); setCurrentIndex(0); }
+  if (error) {
+    return (
+      <div className="max-w-7xl mx-auto">
+        <Card className="p-6 border-red-200 bg-red-50">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="h-5 w-5 text-red-500 shrink-0" />
+            <div>
+              <p className="font-medium text-red-800">Replay unavailable</p>
+              <p className="text-small text-red-600 mt-1">{error}</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+    )
+  }
 
+  if (!replay || replay.events.length === 0) {
+    return (
+      <div className="max-w-7xl mx-auto">
+        <Card className="p-8 border-border text-center">
+          <p className="text-content-secondary">No audit events found for this incident.</p>
+        </Card>
+      </div>
+    )
+  }
+
+  const events = replay.events
   const currentEvent = events[currentIndex]
-  
-  // Format the time since incident start
-  const startTime = new Date(events[0]?.timestamp || incident.createdAt).getTime()
-  const currentTime = currentEvent ? new Date(currentEvent.timestamp).getTime() : startTime
-  const diffMs = currentTime - startTime
-  const diffMins = Math.floor(diffMs / 60000)
-  
+  const startTime = new Date(events[0].occurred_at).getTime()
+  const currentTime = new Date(currentEvent.occurred_at).getTime()
+  const diffMins = Math.floor((currentTime - startTime) / 60000)
   const progressPercent = events.length > 1 ? (currentIndex / (events.length - 1)) * 100 : 0
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-24 h-[calc(100vh-64px)] flex flex-col">
-      
+    <div className="max-w-7xl mx-auto space-y-6 pb-24 flex flex-col" style={{ minHeight: "calc(100vh - 64px)" }}>
+
       {/* Header */}
       <div className="shrink-0">
         <nav className="flex items-center text-small text-content-secondary gap-2 mb-4">
@@ -77,151 +137,125 @@ export default function IncidentReplayPage() {
           <ChevronRight className="h-4 w-4" />
           <span className="text-content-primary font-medium">Operational Replay</span>
         </nav>
-        
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
-            <h1 className="text-h1 font-semibold text-content-primary flex items-center gap-3">
-              <Activity className="h-6 w-6 text-brand-green-dark" />
-              Event Replay
-            </h1>
+            <h1 className="text-h1 font-semibold">Operational Replay</h1>
+            <p className="text-body text-content-secondary mt-1">
+              {events.length} audit events · Duration: {formatDuration(replay.duration_seconds)}
+            </p>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="text-small font-mono bg-surface border border-border rounded-control px-3 py-1 flex items-center gap-2">
-               <Clock className="h-4 w-4 text-content-muted" />
-               T+ {diffMins} min
+          <Badge className="bg-brand-green-soft text-brand-green-dark self-start">
+            BACKEND AUDIT LOG
+          </Badge>
+        </div>
+      </div>
+
+      {/* Playback Controls */}
+      <Card className="p-4 shrink-0">
+        <div className="space-y-3">
+          {/* Progress bar */}
+          <div className="relative h-2 bg-surface rounded-full overflow-hidden">
+            <div
+              className="absolute left-0 top-0 h-full bg-brand-green transition-all duration-300"
+              style={{ width: `${progressPercent}%` }}
+            />
+          </div>
+
+          <div className="flex items-center justify-between text-caption text-content-muted">
+            <span>Event {currentIndex + 1} of {events.length}</span>
+            <span>+{diffMins}m from start</span>
+          </div>
+
+          <div className="flex items-center justify-center gap-3">
+            <Button variant="outline" size="icon" onClick={() => { setIsPlaying(false); setCurrentIndex(0) }}>
+              <Rewind className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="icon" onClick={() => setCurrentIndex(Math.max(currentIndex - 1, 0))}>
+              <SkipBack className="h-4 w-4" />
+            </Button>
+            <Button size="icon" onClick={() => setIsPlaying(!isPlaying)} className="h-10 w-10">
+              {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5" />}
+            </Button>
+            <Button variant="outline" size="icon" onClick={() => setCurrentIndex(Math.min(currentIndex + 1, events.length - 1))}>
+              <SkipForward className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="icon" onClick={() => setCurrentIndex(events.length - 1)}>
+              <FastForward className="h-4 w-4" />
+            </Button>
+            <select
+              className="ml-2 text-caption bg-surface border border-border rounded px-2 py-1"
+              value={playbackSpeed}
+              onChange={e => setPlaybackSpeed(Number(e.target.value))}
+            >
+              <option value={2000}>0.5×</option>
+              <option value={1000}>1×</option>
+              <option value={500}>2×</option>
+              <option value={250}>4×</option>
+            </select>
+          </div>
+        </div>
+      </Card>
+
+      {/* Current Event */}
+      {currentEvent && (
+        <Card className="p-6 border-brand-green/30 bg-surface shrink-0">
+          <div className="flex items-start gap-4">
+            <div className="bg-brand-green-soft p-2 rounded-lg text-brand-green-dark shrink-0">
+              {eventIcon(currentEvent.event_type)}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2 mb-2">
+                <span className="font-mono text-small font-semibold">{currentEvent.event_type}</span>
+                <Badge className="text-xs bg-surface border-border text-content-secondary">
+                  {currentEvent.actor} · {currentEvent.actor_authority}
+                </Badge>
+              </div>
+              <p className="text-small text-content-secondary">
+                {new Date(currentEvent.occurred_at).toLocaleString()}
+              </p>
+              {currentEvent.metadata && Object.keys(currentEvent.metadata).length > 0 && (
+                <div className="mt-3 bg-canvas rounded p-3 font-mono text-caption text-content-muted overflow-auto max-h-32">
+                  {JSON.stringify(currentEvent.metadata, null, 2)}
+                </div>
+              )}
             </div>
           </div>
+        </Card>
+      )}
+
+      {/* All Events Timeline */}
+      <div className="flex-1 overflow-auto">
+        <h3 className="text-small font-semibold mb-3 text-content-secondary">Full Timeline</h3>
+        <div className="space-y-2">
+          {events.map((evt, idx) => (
+            <button
+              key={evt.id}
+              onClick={() => { setIsPlaying(false); setCurrentIndex(idx) }}
+              className={`w-full text-left p-3 rounded-lg border transition-colors ${
+                idx === currentIndex
+                  ? "border-brand-green bg-brand-green-soft/20"
+                  : idx < currentIndex
+                    ? "border-border bg-surface opacity-60"
+                    : "border-border bg-canvas"
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-caption text-content-muted w-6 text-right shrink-0">
+                  {idx + 1}
+                </span>
+                <span className="text-small font-medium flex-1">{evt.event_type}</span>
+                <span className="text-caption text-content-muted">
+                  {evt.actor}
+                </span>
+                <span className="font-mono text-caption text-content-muted whitespace-nowrap">
+                  {new Date(evt.occurred_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}
+                </span>
+              </div>
+            </button>
+          ))}
         </div>
       </div>
-
-      <div className="grid md:grid-cols-3 gap-6 flex-1 min-h-0">
-        
-        {/* Left Column: Timeline List */}
-        <div className="md:col-span-1 bg-surface border border-border rounded-card overflow-hidden flex flex-col">
-           <div className="p-4 border-b border-border bg-canvas/50">
-             <h3 className="font-semibold text-content-primary">Event History</h3>
-             <p className="text-caption text-content-secondary">{events.length} events recorded</p>
-           </div>
-           <div className="flex-1 overflow-y-auto p-4 space-y-4">
-              {events.map((evt, idx) => (
-                 <button 
-                   key={evt.id}
-                   onClick={() => { setIsPlaying(false); setCurrentIndex(idx); }}
-                   className={`w-full text-left p-3 rounded-control border transition-colors ${
-                     idx === currentIndex 
-                       ? "bg-brand-green-soft border-brand-green ring-1 ring-brand-green" 
-                       : idx < currentIndex
-                         ? "bg-canvas border-border opacity-70"
-                         : "bg-surface border-border hover:border-brand-green/40"
-                   }`}
-                 >
-                   <div className="flex justify-between items-center mb-1">
-                     <span className={`text-caption font-mono ${idx === currentIndex ? "text-brand-green-dark" : "text-content-muted"}`}>
-                       {new Date(evt.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit', second:'2-digit'})}
-                     </span>
-                     {idx === currentIndex && <Badge variant="secondary" className="bg-brand-green text-surface hover:bg-brand-green">Active</Badge>}
-                   </div>
-                   <div className={`font-semibold text-small ${idx === currentIndex ? "text-content-primary" : "text-content-secondary"}`}>
-                     {evt.type.replace(/_/g, " ")}
-                   </div>
-                 </button>
-              ))}
-           </div>
-        </div>
-
-        {/* Right Column: Event Detail */}
-        <div className="md:col-span-2 bg-surface border border-border rounded-card overflow-hidden flex flex-col">
-           <div className="p-6 border-b border-border bg-canvas/50 flex justify-between items-center shrink-0">
-             <h3 className="font-semibold text-content-primary">Operational Context</h3>
-             <Badge variant="outline" className="border-border">Event {currentIndex + 1} of {events.length}</Badge>
-           </div>
-           
-           <div className="flex-1 overflow-y-auto p-6 flex items-center justify-center">
-             {currentEvent ? (
-               <div className="w-full max-w-lg space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                 <div className="text-center space-y-2 mb-8">
-                   <div className="inline-flex h-12 w-12 rounded-full bg-brand-green-soft items-center justify-center text-brand-green-dark mb-2">
-                     <Activity className="h-6 w-6" />
-                   </div>
-                   <h2 className="text-h2 font-semibold text-content-primary tracking-tight">
-                     {currentEvent.type.replace(/_/g, " ")}
-                   </h2>
-                   <p className="text-body text-content-secondary">{currentEvent.description}</p>
-                 </div>
-                 
-                 <Card className="shadow-none border-border">
-                   <CardContent className="p-0">
-                     <ul className="divide-y divide-border text-small">
-                       <li className="flex justify-between p-4">
-                         <span className="text-content-secondary flex items-center gap-2"><Clock className="h-4 w-4"/> Timestamp</span>
-                         <span className="font-medium font-mono">{new Date(currentEvent.timestamp).toLocaleString()}</span>
-                       </li>
-                       <li className="flex justify-between p-4 bg-canvas/30">
-                         <span className="text-content-secondary flex items-center gap-2"><User className="h-4 w-4"/> Actor</span>
-                         <span className="font-medium text-right">
-                           {currentEvent.actor.name} <br/>
-                           <span className="text-caption text-content-muted font-normal">{currentEvent.actor.role}</span>
-                         </span>
-                       </li>
-                       <li className="flex justify-between p-4">
-                         <span className="text-content-secondary flex items-center gap-2"><FileText className="h-4 w-4"/> System Record</span>
-                         <span className="font-medium font-mono text-content-muted">{currentEvent.id}</span>
-                       </li>
-                     </ul>
-                   </CardContent>
-                 </Card>
-               </div>
-             ) : (
-               <div className="text-content-muted text-small flex flex-col items-center">
-                 <CheckCircle className="h-8 w-8 mb-2 opacity-20" />
-                 No event selected
-               </div>
-             )}
-           </div>
-        </div>
-      </div>
-
-      {/* Playback Controls (Sticky Footer) */}
-      <div className="shrink-0 bg-canvas/80 backdrop-blur-md border border-border rounded-card p-4 flex flex-col sm:flex-row justify-between items-center gap-4 mt-auto">
-        
-        <div className="flex items-center gap-3 w-full sm:w-1/3">
-          <Button variant="outline" size="icon" onClick={handleReset} disabled={currentIndex === 0 && !isPlaying} title="Reset">
-            <Rewind className="h-4 w-4" />
-          </Button>
-          <Button variant="outline" size="icon" onClick={handlePrev} disabled={currentIndex === 0}>
-            <SkipBack className="h-4 w-4" />
-          </Button>
-          <Button 
-            className="w-16 h-12 rounded-xl"
-            onClick={handlePlayPause}
-            disabled={currentIndex >= events.length - 1 && !isPlaying}
-          >
-            {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 ml-1" />}
-          </Button>
-          <Button variant="outline" size="icon" onClick={handleNext} disabled={currentIndex >= events.length - 1}>
-            <SkipForward className="h-4 w-4" />
-          </Button>
-        </div>
-
-        <div className="w-full sm:w-1/3 px-4 flex items-center gap-4">
-           <span className="text-caption font-mono text-content-muted w-12">{new Date(events[0]?.timestamp || 0).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-           <div className="flex-1 h-2 bg-border rounded-full overflow-hidden relative">
-             <div 
-               className="absolute top-0 bottom-0 left-0 bg-brand-green transition-all duration-300 ease-linear" 
-               style={{ width: `${progressPercent}%` }} 
-             />
-           </div>
-           <span className="text-caption font-mono text-content-muted w-12 text-right">{new Date(events[events.length-1]?.timestamp || 0).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-        </div>
-
-        <div className="flex items-center justify-end w-full sm:w-1/3">
-          <Button variant="ghost" className="text-content-secondary text-small bg-surface" onClick={() => setPlaybackSpeed(s => s === 1000 ? 500 : s === 500 ? 250 : 1000)}>
-             Speed: {playbackSpeed === 1000 ? '1x' : playbackSpeed === 500 ? '2x' : '4x'}
-          </Button>
-        </div>
-
-      </div>
-
     </div>
   )
 }

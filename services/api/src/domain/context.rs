@@ -8,17 +8,17 @@ pub struct IncidentContextRow {
     pub incident_id: String,
     pub context_version: String,
     pub knowledge_version: String,
-    pub resolved_entities: String, // JSON
-    pub relationships: String,     // JSON
-    pub relevant_facts: String,    // JSON
-    pub procedures: String,        // JSON
-    pub policies: String,          // JSON
-    pub people: String,            // JSON
-    pub assets: String,            // JSON
-    pub history: String,           // JSON
-    pub evidence: String,          // JSON
-    pub uncertainties: String,     // JSON
-    pub structured_payload: String,// JSON
+    pub resolved_entities: String,  // JSON
+    pub relationships: String,      // JSON
+    pub relevant_facts: String,     // JSON
+    pub procedures: String,         // JSON
+    pub policies: String,           // JSON
+    pub people: String,             // JSON
+    pub assets: String,             // JSON
+    pub history: String,            // JSON
+    pub evidence: String,           // JSON
+    pub uncertainties: String,      // JSON
+    pub structured_payload: String, // JSON
     pub created_at: String,
 }
 

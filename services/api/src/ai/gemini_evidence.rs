@@ -53,7 +53,10 @@ impl GeminiEvidenceAnalyzer {
             completion_cues.push("Unit housing properly attached".to_string());
 
             if text_combined.contains("wet") && text_combined.contains("dry") {
-                contradictions.push("Note states area is dry but image metadata suggests residual moisture".to_string());
+                contradictions.push(
+                    "Note states area is dry but image metadata suggests residual moisture"
+                        .to_string(),
+                );
                 confidence = 0.70;
             } else if text_combined.contains("spark") || text_combined.contains("fire") {
                 risk_cues.push("Potential electrical safety risk detected in area".to_string());
@@ -61,7 +64,8 @@ impl GeminiEvidenceAnalyzer {
             }
         } else if evidence_type == "CHECKLIST" {
             observations.push("Completed SOP checklist submitted".to_string());
-            completion_cues.push("All mandatory safety and testing items marked completed".to_string());
+            completion_cues
+                .push("All mandatory safety and testing items marked completed".to_string());
             confidence = 0.95;
         } else {
             observations.push("Technician completion note submitted".to_string());

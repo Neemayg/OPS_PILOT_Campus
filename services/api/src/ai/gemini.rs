@@ -55,7 +55,11 @@ impl GeminiClient {
         // Heuristic fallback for offline/development/testing
         let text_lower = raw_signal.to_lowercase();
 
-        let (category, issue, loc_id, asset_id, confidence) = if text_lower.contains("ac") || text_lower.contains("water") || text_lower.contains("leak") || text_lower.contains("hvac") {
+        let (category, issue, loc_id, asset_id, confidence) = if text_lower.contains("ac")
+            || text_lower.contains("water")
+            || text_lower.contains("leak")
+            || text_lower.contains("hvac")
+        {
             (
                 Some("HVAC".to_string()),
                 Some("AC Water Leakage".to_string()),
@@ -63,7 +67,10 @@ impl GeminiClient {
                 Some("ast-ac-204".to_string()),
                 0.92,
             )
-        } else if text_lower.contains("power") || text_lower.contains("spark") || text_lower.contains("electric") {
+        } else if text_lower.contains("power")
+            || text_lower.contains("spark")
+            || text_lower.contains("electric")
+        {
             (
                 Some("ELECTRICAL".to_string()),
                 Some("Power Outage".to_string()),
@@ -102,7 +109,10 @@ impl GeminiClient {
                 candidate_id: Some(aid),
                 confidence: 0.88,
             }),
-            urgency_cues: if text_lower.contains("urgent") || text_lower.contains("fast") || text_lower.contains("immediate") {
+            urgency_cues: if text_lower.contains("urgent")
+                || text_lower.contains("fast")
+                || text_lower.contains("immediate")
+            {
                 vec!["High urgency keywords detected".to_string()]
             } else {
                 vec![]

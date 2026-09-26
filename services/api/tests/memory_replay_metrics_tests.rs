@@ -45,7 +45,9 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
 
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let inc_json: Value = serde_json::from_slice(&body_bytes).unwrap();
     let incident_id = inc_json["id"].as_str().unwrap().to_string();
 
@@ -89,7 +91,10 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
     // Step 5: Evaluate Policy
     let req = Request::builder()
         .method("POST")
-        .uri(format!("/api/v1/incidents/{}/policy-evaluation", incident_id))
+        .uri(format!(
+            "/api/v1/incidents/{}/policy-evaluation",
+            incident_id
+        ))
         .header("x-actor-id", "supervisor-01")
         .header("x-actor-authority", "SUPERVISOR")
         .body(Body::empty())
@@ -108,7 +113,9 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let task_json: Value = serde_json::from_slice(&body_bytes).unwrap();
     let task_id = task_json["id"].as_str().unwrap().to_string();
     let task_status = task_json["status"].as_str().unwrap().to_string();
@@ -121,7 +128,9 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
             .header("content-type", "application/json")
             .header("x-actor-id", "supervisor-01")
             .header("x-actor-authority", "SUPERVISOR")
-            .body(Body::from(json!({ "comments": "Approved for field execution" }).to_string()))
+            .body(Body::from(
+                json!({ "comments": "Approved for field execution" }).to_string(),
+            ))
             .unwrap();
         let resp = app.clone().oneshot(req).await.unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
@@ -134,15 +143,26 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .header("content-type", "application/json")
         .header("x-actor-id", "supervisor-01")
         .header("x-actor-authority", "SUPERVISOR")
-        .body(Body::from(json!({ "assignee_id": "tech-hvac-01" }).to_string()))
+        .body(Body::from(
+            json!({ "assignee_id": "tech-hvac-01" }).to_string(),
+        ))
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     let status = resp.status();
-    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
-    println!("assign_task status: {}, body: {}", status, String::from_utf8_lossy(&body_bytes));
+    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    println!(
+        "assign_task status: {}, body: {}",
+        status,
+        String::from_utf8_lossy(&body_bytes)
+    );
     assert_eq!(status, StatusCode::OK);
     let assigned_task_json: Value = serde_json::from_slice(&body_bytes).unwrap();
-    let assigned_tech = assigned_task_json["assigned_to"].as_str().unwrap().to_string();
+    let assigned_tech = assigned_task_json["assigned_to"]
+        .as_str()
+        .unwrap()
+        .to_string();
 
     // Step 9: Start Task
     let req = Request::builder()
@@ -186,7 +206,9 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .header("content-type", "application/json")
         .header("x-actor-id", "supervisor-01")
         .header("x-actor-authority", "SUPERVISOR")
-        .body(Body::from(json!({ "reason": "Please clear additional water tray" }).to_string()))
+        .body(Body::from(
+            json!({ "reason": "Please clear additional water tray" }).to_string(),
+        ))
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
@@ -217,7 +239,9 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .header("content-type", "application/json")
         .header("x-actor-id", "supervisor-01")
         .header("x-actor-authority", "SUPERVISOR")
-        .body(Body::from(json!({ "comments": "Work looks completely verified and clean." }).to_string()))
+        .body(Body::from(
+            json!({ "comments": "Work looks completely verified and clean." }).to_string(),
+        ))
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
@@ -230,7 +254,9 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let outcome_json: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(outcome_json["task_id"], task_id);
     assert_eq!(outcome_json["incident_id"], incident_id);
@@ -246,7 +272,9 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let inc_outcome_json: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(inc_outcome_json["id"], outcome_json["id"]);
 
@@ -258,12 +286,17 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let replay_json: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(replay_json["incident_id"], incident_id);
     assert_eq!(replay_json["current_state"], "resolved");
     assert!(replay_json["events"].as_array().unwrap().len() >= 10);
-    assert_eq!(replay_json["traceability"]["outcome_id"].as_str().unwrap(), outcome_json["id"].as_str().unwrap());
+    assert_eq!(
+        replay_json["traceability"]["outcome_id"].as_str().unwrap(),
+        outcome_json["id"].as_str().unwrap()
+    );
 
     // Step 15: Memory Views (Asset & Location History)
     let req = Request::builder()
@@ -273,7 +306,9 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let asset_json: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(asset_json["asset_id"], "AST-HVAC-204");
     assert_eq!(asset_json["total_incidents"], 1);
@@ -295,12 +330,20 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .unwrap();
     let resp = app.clone().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
-    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let metrics_json: Value = serde_json::from_slice(&body_bytes).unwrap();
 
     // SLA compliance missing inputs check
-    assert_eq!(metrics_json["sla_compliance"]["availability"], "insufficient_data");
-    assert_eq!(metrics_json["sla_compliance"]["missing_inputs"][0], "sla_target");
+    assert_eq!(
+        metrics_json["sla_compliance"]["availability"],
+        "insufficient_data"
+    );
+    assert_eq!(
+        metrics_json["sla_compliance"]["missing_inputs"][0],
+        "sla_target"
+    );
 
     // Backlog check (0 open incidents since it was resolved)
     assert_eq!(metrics_json["backlog"]["value"], 0.0);

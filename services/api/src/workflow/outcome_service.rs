@@ -54,11 +54,16 @@ impl OutcomeService {
             DateTime::parse_from_rfc3339(&incident.created_at),
             DateTime::parse_from_rfc3339(&now_str),
         ) {
-            (Ok(start), Ok(end)) => Some((end.with_timezone(&Utc) - start.with_timezone(&Utc)).num_seconds()),
+            (Ok(start), Ok(end)) => {
+                Some((end.with_timezone(&Utc) - start.with_timezone(&Utc)).num_seconds())
+            }
             _ => None,
         };
 
-        let outcome_id = format!("OUT-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+        let outcome_id = format!(
+            "OUT-{}",
+            &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
+        );
 
         // 4. Insert Outcome record
         sqlx::query(
@@ -116,22 +121,40 @@ impl OutcomeService {
         Ok(row.into())
     }
 
-    pub async fn get_outcome_by_task_id(pool: &DbPool, task_id: &str) -> Result<OutcomeResponse, AppError> {
+    pub async fn get_outcome_by_task_id(
+        pool: &DbPool,
+        task_id: &str,
+    ) -> Result<OutcomeResponse, AppError> {
         let row = sqlx::query_as::<_, OutcomeRow>("SELECT * FROM outcomes WHERE task_id = ?")
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("OUTCOME_NOT_FOUND: No outcome found for task {}", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!(
+                    "OUTCOME_NOT_FOUND: No outcome found for task {}",
+                    task_id
+                ))
+            })?;
 
         Ok(row.into())
     }
 
-    pub async fn get_outcome_by_incident_id(pool: &DbPool, incident_id: &str) -> Result<OutcomeResponse, AppError> {
-        let row = sqlx::query_as::<_, OutcomeRow>("SELECT * FROM outcomes WHERE incident_id = ? ORDER BY created_at DESC LIMIT 1")
-            .bind(incident_id)
-            .fetch_optional(pool)
-            .await?
-            .ok_or_else(|| AppError::NotFound(format!("OUTCOME_NOT_FOUND: No outcome found for incident {}", incident_id)))?;
+    pub async fn get_outcome_by_incident_id(
+        pool: &DbPool,
+        incident_id: &str,
+    ) -> Result<OutcomeResponse, AppError> {
+        let row = sqlx::query_as::<_, OutcomeRow>(
+            "SELECT * FROM outcomes WHERE incident_id = ? ORDER BY created_at DESC LIMIT 1",
+        )
+        .bind(incident_id)
+        .fetch_optional(pool)
+        .await?
+        .ok_or_else(|| {
+            AppError::NotFound(format!(
+                "OUTCOME_NOT_FOUND: No outcome found for incident {}",
+                incident_id
+            ))
+        })?;
 
         Ok(row.into())
     }

@@ -49,9 +49,12 @@ impl MetricsService {
             .fetch_optional(pool)
             .await?;
 
-            if let (Some(ack_ts), Ok(c_dt)) = (ack_event_ts, DateTime::parse_from_rfc3339(&inc.created_at)) {
+            if let (Some(ack_ts), Ok(c_dt)) =
+                (ack_event_ts, DateTime::parse_from_rfc3339(&inc.created_at))
+            {
                 if let Ok(a_dt) = DateTime::parse_from_rfc3339(&ack_ts) {
-                    let diff = (a_dt.with_timezone(&Utc) - c_dt.with_timezone(&Utc)).num_seconds() as f64;
+                    let diff =
+                        (a_dt.with_timezone(&Utc) - c_dt.with_timezone(&Utc)).num_seconds() as f64;
                     if diff >= 0.0 {
                         mtta_durations.push(diff);
                     }
@@ -234,7 +237,10 @@ impl MetricsService {
         };
 
         // 8. Verified Closure Rate
-        let closed_incidents_count = incidents.iter().filter(|i| i.status == "resolved" || i.status == "closed").count();
+        let closed_incidents_count = incidents
+            .iter()
+            .filter(|i| i.status == "resolved" || i.status == "closed")
+            .count();
         let verified_closure_rate = if closed_incidents_count == 0 {
             MetricValue {
                 metric: "verified_closure_rate".to_string(),

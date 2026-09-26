@@ -1,65 +1,196 @@
 "use client"
 
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import Link from "next/link"
-import { ChevronRight, Check, MapPin, Settings2, User, History, FileText, Users, AlertCircle } from "lucide-react"
+import {
+  ChevronRight, Check, MapPin, Settings2, User, History,
+  FileText, Users, AlertCircle, Loader2, AlertTriangle, RefreshCw
+} from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import { useOpsStore } from "@/domain/store"
-import { IncidentStatus } from "@/domain/models"
+import {
+  IncidentApi, UnderstandingApi, ContextApi, DecisionApi, PolicyApi, OutcomeApi,
+  BackendIncident, BackendUnderstanding, BackendContext, BackendDecision,
+  BackendPolicyEvaluation, BackendOutcome,
+  isApiError,
+} from "@/domain/api/client"
 
-const stepMap: { id: number, name: string, statusKey: IncidentStatus[] }[] = [
-  { id: 1, name: "Signal", statusKey: ["NEW", "UNDERSTANDING"] },
-  { id: 2, name: "Understanding", statusKey: ["CONTEXTUALIZED"] },
-  { id: 3, name: "Context", statusKey: ["DECISION_PENDING", "AWAITING_APPROVAL"] },
-  { id: 4, name: "Decision", statusKey: ["ASSIGNED"] },
-  { id: 5, name: "Govern", statusKey: ["IN_PROGRESS", "REWORK_REQUIRED"] },
-  { id: 6, name: "Action", statusKey: ["AWAITING_VERIFICATION"] },
-  { id: 7, name: "Evidence", statusKey: ["AWAITING_VERIFICATION"] },
-  { id: 8, name: "Verification", statusKey: ["RESOLVED"] },
-  { id: 9, name: "Outcome", statusKey: ["CLOSED"] },
+// ------------------------------------------------------------------
+// Status → progress step mapping (using backend status strings)
+// ------------------------------------------------------------------
+const stepMap = [
+  { id: 1, name: "Signal",       statuses: ["NEW"] },
+  { id: 2, name: "Understanding",statuses: ["UNDERSTANDING"] },
+  { id: 3, name: "Context",      statuses: ["CONTEXTUALIZED"] },
+  { id: 4, name: "Decision",     statuses: ["DECISION_PENDING"] },
+  { id: 5, name: "Policy",       statuses: ["AWAITING_APPROVAL"] },
+  { id: 6, name: "Assigned",     statuses: ["ASSIGNED"] },
+  { id: 7, name: "In Progress",  statuses: ["IN_PROGRESS"] },
+  { id: 8, name: "Verification", statuses: ["AWAITING_VERIFICATION"] },
+  { id: 9, name: "Resolved",     statuses: ["RESOLVED", "CLOSED"] },
 ]
+
+function getStepIndex(status: string): number {
+  return stepMap.findIndex(s => s.statuses.includes(status))
+}
+
+function statusColor(status: string): string {
+  switch (status) {
+    case "NEW": return "bg-blue-100 text-blue-800"
+    case "UNDERSTANDING": return "bg-purple-100 text-purple-800"
+    case "CONTEXTUALIZED": return "bg-indigo-100 text-indigo-800"
+    case "DECISION_PENDING": return "bg-yellow-100 text-yellow-800"
+    case "AWAITING_APPROVAL": return "bg-orange-100 text-orange-800"
+    case "ASSIGNED": return "bg-cyan-100 text-cyan-800"
+    case "IN_PROGRESS": return "bg-green-100 text-green-800"
+    case "AWAITING_VERIFICATION": return "bg-yellow-100 text-yellow-800"
+    case "RESOLVED": return "bg-green-100 text-green-800"
+    case "CLOSED": return "bg-gray-100 text-gray-600"
+    default: return "bg-gray-100 text-gray-600"
+  }
+}
+
+// ------------------------------------------------------------------
+// Component
+// ------------------------------------------------------------------
 
 export default function IncidentDetailPage() {
   const params = useParams()
   const router = useRouter()
   const id = params.id as string
-  
-  const incident = useOpsStore(state => state.incidents[id])
-  const outcomes = useOpsStore(state => state.outcomes)
-  
-  // Find outcome for this incident if it exists
-  const outcome = Object.values(outcomes).find(o => o.incidentId === id)
 
-  // Redirect if not found
-  useEffect(() => {
-    if (!incident) {
-      router.push("/app")
+  const [incident, setIncident] = useState<BackendIncident | null>(null)
+  const [understanding, setUnderstanding] = useState<BackendUnderstanding | null>(null)
+  const [context, setContext] = useState<BackendContext | null>(null)
+  const [decision, setDecision] = useState<BackendDecision | null>(null)
+  const [policy, setPolicy] = useState<BackendPolicyEvaluation | null>(null)
+  const [outcome, setOutcome] = useState<BackendOutcome | null>(null)
+
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [actionLoading, setActionLoading] = useState<string | null>(null)
+
+  const fetchIncident = async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const inc = await IncidentApi.get(id)
+      setIncident(inc)
+
+      // Fetch available sub-resources in parallel — ignore 404s (not yet available)
+      const [u, c, d, p, o] = await Promise.allSettled([
+        UnderstandingApi.get(id),
+        ContextApi.get(id),
+        DecisionApi.get(id),
+        PolicyApi.get(id),
+        OutcomeApi.getForIncident(id),
+      ])
+      if (u.status === "fulfilled") setUnderstanding(u.value)
+      if (c.status === "fulfilled") setContext(c.value)
+      if (d.status === "fulfilled") setDecision(d.value)
+      if (p.status === "fulfilled") setPolicy(p.value)
+      if (o.status === "fulfilled") setOutcome(o.value)
+    } catch (e) {
+      if (isApiError(e) && e.status === 404) {
+        router.push("/app/incidents")
+      } else {
+        setError(isApiError(e) ? e.message : "Could not load incident from backend.")
+      }
+    } finally {
+      setLoading(false)
     }
-  }, [incident, router])
+  }
+
+  useEffect(() => { fetchIncident() }, [id])
+
+  // Trigger understanding
+  const triggerUnderstanding = async () => {
+    setActionLoading("understand")
+    try {
+      const u = await UnderstandingApi.trigger(id)
+      setUnderstanding(u)
+      await fetchIncident()
+    } catch (e) {
+      alert(isApiError(e) ? e.message : "Understanding failed")
+    } finally { setActionLoading(null) }
+  }
+
+  // Trigger context
+  const triggerContext = async () => {
+    setActionLoading("context")
+    try {
+      const c = await ContextApi.trigger(id)
+      setContext(c)
+      await fetchIncident()
+    } catch (e) {
+      alert(isApiError(e) ? e.message : "Context assembly failed")
+    } finally { setActionLoading(null) }
+  }
+
+  // Trigger decision
+  const triggerDecision = async () => {
+    setActionLoading("decision")
+    try {
+      const d = await DecisionApi.trigger(id)
+      setDecision(d)
+      await fetchIncident()
+    } catch (e) {
+      alert(isApiError(e) ? e.message : "Decision evaluation failed")
+    } finally { setActionLoading(null) }
+  }
+
+  // Trigger policy
+  const triggerPolicy = async () => {
+    setActionLoading("policy")
+    try {
+      const p = await PolicyApi.trigger(id)
+      setPolicy(p)
+      await fetchIncident()
+    } catch (e) {
+      alert(isApiError(e) ? e.message : "Policy evaluation failed")
+    } finally { setActionLoading(null) }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-6 w-6 animate-spin text-content-muted mr-3" />
+        <span className="text-content-secondary">Loading incident from backend…</span>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="max-w-7xl mx-auto">
+        <Card className="p-6 border-red-200 bg-red-50">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="h-5 w-5 text-red-500 shrink-0" />
+            <div>
+              <p className="font-medium text-red-800">Could not load incident</p>
+              <p className="text-small text-red-600 mt-1">{error}</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={fetchIncident}>Retry</Button>
+            </div>
+          </div>
+        </Card>
+      </div>
+    )
+  }
 
   if (!incident) return null
 
-  // Calculate current progress step
-  const currentIndex = stepMap.findIndex(s => s.statusKey.includes(incident.status))
+  const currentStepIndex = getStepIndex(incident.status)
   const displaySteps = stepMap.map((step, idx) => ({
     ...step,
-    status: idx < currentIndex ? 'complete' : idx === currentIndex ? 'current' : 'upcoming'
+    stepStatus: idx < currentStepIndex ? "complete" : idx === currentStepIndex ? "current" : "upcoming",
   }))
-  
-  // Hardcoded current status mappings
-  if (incident.status === "ASSIGNED") displaySteps[4].status = "current";
-
-  const signal = incident.extractedSignal
-  const decision = incident.decision
-  const ctx = incident.context
 
   return (
     <div className="max-w-7xl mx-auto space-y-8 pb-20">
-      
+
       {/* Breadcrumb */}
       <nav className="flex items-center text-small text-content-secondary gap-2 mb-4">
         <Link href="/app/incidents" className="hover:text-content-primary transition-colors">Incidents</Link>
@@ -72,300 +203,291 @@ export default function IncidentDetailPage() {
         <div>
           <div className="flex items-center gap-3 mb-1">
             <span className="font-mono text-small text-content-secondary">{id}</span>
-            <Badge variant="secondary" className="bg-brand-green-soft text-brand-green-dark">{incident.status}</Badge>
+            <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColor(incident.status)}`}>
+              {incident.status.replace(/_/g, " ")}
+            </span>
             {incident.priority && (
-              <Badge variant="destructive" className="bg-error-surface text-error border-error-surface">{incident.priority}</Badge>
+              <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-red-100 text-red-800">
+                {incident.priority}
+              </span>
             )}
           </div>
-          <h1 className="text-h1 font-semibold text-content-primary">{signal?.issue || "Incident"} in {ctx?.location?.room || "Location"}</h1>
+          <h1 className="text-h1 font-semibold text-content-primary">{incident.signal}</h1>
+          <p className="text-small text-content-secondary mt-1">
+            Reported by {incident.reporter_name} · {new Date(incident.created_at).toLocaleString()}
+          </p>
         </div>
-        
-        <div className="flex gap-2 items-center">
-          {incident.status === "AWAITING_APPROVAL" && (
-            <Button className="bg-brand-green hover:bg-brand-green-dark text-surface" asChild>
-              <Link href={`/app/incidents/${id}/decision`}>
-                <Check className="h-4 w-4 mr-2" />
-                Review Decision
-              </Link>
-            </Button>
-          )}
-          {incident.status === "AWAITING_VERIFICATION" && (
-            <Button className="bg-brand-green hover:bg-brand-green-dark text-surface" asChild>
-              <Link href={`/app/incidents/${id}/verification`}>
-                <Check className="h-4 w-4 mr-2" />
-                Verify Resolution
-              </Link>
-            </Button>
-          )}
-          {incident.status === "RESOLVED" && (
-            <Button className="bg-brand-green hover:bg-brand-green-dark text-surface" onClick={() => useOpsStore.getState().closeIncident(id)}>
-              Close Incident
-            </Button>
-          )}
-          <Button variant="outline" className="bg-surface">More</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={fetchIncident}>
+            <RefreshCw className="h-4 w-4 mr-2" /> Refresh
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={`/app/incidents/${id}/replay`}>
+              <History className="h-4 w-4 mr-2" /> Replay
+            </Link>
+          </Button>
         </div>
       </div>
 
-      {/* Metadata Row */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-6 text-small pb-6 border-b border-border">
-        <div>
-          <div className="text-content-secondary mb-1">Location</div>
-          <div className="font-medium text-content-primary">
-            {ctx?.location ? `${ctx.location.organization} · ${ctx.location.building} · ${ctx.location.floor} · ${ctx.location.room}` : "-"}
-          </div>
-        </div>
-        <div>
-          <div className="text-content-secondary mb-1">Asset</div>
-          <div className="font-medium text-content-primary">{ctx?.asset?.id || "-"}</div>
-        </div>
-        <div>
-          <div className="text-content-secondary mb-1">SLA</div>
-          <div className="font-medium text-brand-green-dark">Due in 42 min</div>
-        </div>
-        <div>
-          <div className="text-content-secondary mb-1">Reporter</div>
-          <div className="font-medium text-content-primary">Aisha Khan</div>
-        </div>
-        <div>
-          <div className="text-content-secondary mb-1">Owner</div>
-          <div className="font-medium text-content-primary">Priya Sharma</div>
-        </div>
-        <div>
-          <div className="text-content-secondary mb-1">Created</div>
-          <div className="font-medium text-content-primary">Today, {new Date(incident.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>
-        </div>
-      </div>
-
-      {/* Progress Bar */}
-      <div className="relative py-4">
-        <div className="absolute top-1/2 left-0 right-0 h-0.5 bg-border -translate-y-1/2 z-0"></div>
-        <div className="relative z-10 flex justify-between items-center text-small">
-          {displaySteps.map((step) => (
-            <div key={step.id} className="flex items-center gap-2 bg-canvas px-2">
-              <div className={`w-5 h-5 rounded-full flex items-center justify-center text-caption font-medium border ${
-                step.status === 'complete' ? 'bg-brand-green border-brand-green text-surface' :
-                step.status === 'current' ? 'bg-canvas border-brand-green text-brand-green-dark border-2' :
-                'bg-surface border-border text-content-muted'
+      {/* Progress Steps */}
+      <div>
+        <h2 className="text-small font-semibold text-content-secondary mb-4">LIFECYCLE</h2>
+        <div className="flex items-center gap-0 overflow-x-auto pb-2">
+          {displaySteps.map((step, idx) => (
+            <div key={step.id} className="flex items-center shrink-0">
+              <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-small font-medium transition-colors ${
+                step.stepStatus === "complete"
+                  ? "bg-green-100 text-green-800"
+                  : step.stepStatus === "current"
+                    ? "bg-brand-green-soft text-brand-green-dark ring-2 ring-brand-green/30"
+                    : "text-content-muted"
               }`}>
-                {step.status === 'complete' ? <Check className="h-3 w-3" /> : step.id}
+                {step.stepStatus === "complete" && <Check className="h-3.5 w-3.5" />}
+                {step.name}
               </div>
-              <span className={`hidden md:block ${
-                step.status === 'complete' ? 'text-brand-green-dark font-medium' :
-                step.status === 'current' ? 'text-content-primary font-medium' :
-                'text-content-muted'
-              }`}>{step.name}</span>
+              {idx < displaySteps.length - 1 && (
+                <ChevronRight className="h-4 w-4 text-content-muted shrink-0 mx-1" />
+              )}
             </div>
           ))}
         </div>
       </div>
 
-      {/* Main Content Area */}
-      <div className="grid md:grid-cols-[1fr_350px] gap-8 pt-4">
-        
-        {/* Left Column (Timeline) */}
-        <div>
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-h2 font-semibold">Operational timeline</h2>
-            <span className="text-small text-content-secondary">{incident.events.length} events</span>
-          </div>
+      {/* Main Grid */}
+      <div className="grid md:grid-cols-2 gap-6">
 
-          <div className="space-y-8 relative before:absolute before:inset-0 before:ml-2.5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-border">
-            
-            {incident.events.map((evt, idx) => (
-              <div key={evt.id} className="relative flex items-start gap-6">
-                <div className={`w-2.5 h-2.5 rounded-full ${idx === incident.events.length - 1 ? 'bg-surface border-2 border-brand-green' : 'bg-brand-green'} shrink-0 mt-2 z-10`}></div>
-                <div className="flex-1">
-                  <div className="flex justify-between items-start mb-1">
-                    <div>
-                      <h3 className="text-small font-semibold">
-                        {evt.type === 'SIGNAL_RECEIVED' && 'Signal received'}
-                        {evt.type === 'UNDERSTANDING_STARTED' && 'Gemini understood input'}
-                        {evt.type === 'CONTEXT_ASSEMBLED' && 'Operational context assembled'}
-                        {evt.type === 'DECISION_GENERATED' && 'OpsPilot recommended decision'}
-                        {evt.type === 'POLICY_APPLIED' && 'Policy required approval'}
-                        {evt.type === 'DECISION_APPROVED' && 'Decision approved and assigned'}
-                        {evt.type === 'TASK_ACCEPTED' && 'Task accepted'}
-                        {evt.type === 'WORK_STARTED' && 'Work started'}
-                        {evt.type === 'TASK_BLOCKED' && 'Task blocked'}
-                        {evt.type === 'WORK_RESUMED' && 'Work resumed'}
-                        {evt.type === 'EVIDENCE_ADDED' && 'Evidence added'}
-                        {evt.type === 'TASK_COMPLETED' && 'Task completed and awaiting verification'}
-                        {evt.type === 'RESOLUTION_CONFIRMED' && 'Resolution confirmed'}
-                        {evt.type === 'VERIFICATION_FAILED' && 'Verification failed'}
-                        {evt.type === 'OUTCOME_RECORDED' && 'Outcome recorded'}
-                        {evt.type === 'INCIDENT_CLOSED' && 'Incident closed'}
-                      </h3>
-                      <p className="text-caption text-content-secondary">{evt.actor.name} · {evt.actor.role}</p>
-                    </div>
-                    <span className="text-caption font-mono text-content-muted">{new Date(evt.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-                  </div>
-                  {evt.type === 'SIGNAL_RECEIVED' ? (
-                     <div className="bg-brand-green-soft/30 p-3 rounded-card text-small border border-border mt-2">
-                       "{evt.description}"
-                     </div>
-                  ) : (
-                    <p className="text-small text-content-secondary mt-1">{evt.description}</p>
-                  )}
+        {/* Understanding Card */}
+        <Card className="shadow-none border-border">
+          <div className="p-6 pb-4 border-b border-border flex justify-between items-center">
+            <h3 className="font-semibold flex items-center gap-2">
+              <Settings2 className="h-5 w-5 text-content-muted" /> Understanding
+            </h3>
+            {!understanding && incident.status === "NEW" && (
+              <Button size="sm" onClick={triggerUnderstanding} disabled={actionLoading === "understand"}>
+                {actionLoading === "understand" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Run"}
+              </Button>
+            )}
+          </div>
+          <CardContent className="p-6">
+            {understanding ? (
+              <div className="space-y-3 text-small">
+                <Row label="Location" value={understanding.extracted_location} />
+                <Row label="Asset" value={understanding.extracted_asset} />
+                <Row label="Issue" value={understanding.extracted_issue} />
+                <Row label="Category" value={understanding.extracted_category} />
+                <Row label="Language" value={understanding.language_detected} />
+                <Row label="Confidence" value={understanding.confidence_score ? `${Math.round(understanding.confidence_score * 100)}%` : undefined} />
+                <div className="pt-2 flex items-center gap-2">
+                  <span className="text-caption font-mono bg-surface px-2 py-0.5 rounded text-content-muted">
+                    {understanding.ai_mode}
+                  </span>
                 </div>
               </div>
-            ))}
+            ) : (
+              <p className="text-small text-content-muted">
+                {incident.status === "NEW"
+                  ? "Understanding not yet triggered. Click Run to start Gemini analysis."
+                  : "Awaiting understanding data from backend."}
+              </p>
+            )}
+          </CardContent>
+        </Card>
 
+        {/* Context Card */}
+        <Card className="shadow-none border-border">
+          <div className="p-6 pb-4 border-b border-border flex justify-between items-center">
+            <h3 className="font-semibold flex items-center gap-2">
+              <MapPin className="h-5 w-5 text-content-muted" /> Operational Context
+            </h3>
+            {!context && understanding && (
+              <Button size="sm" onClick={triggerContext} disabled={actionLoading === "context"}>
+                {actionLoading === "context" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Assemble"}
+              </Button>
+            )}
           </div>
-        </div>
-
-        {/* Right Column (Panels) */}
-        <div className="space-y-6">
-          
-          {/* Decision pending panel */}
-          {decision && (
-            <div className="space-y-4">
-              <div className="flex justify-between items-center">
-                <h3 className="font-semibold text-content-primary">Decision pending</h3>
-                <Badge variant="secondary" className="bg-brand-green-soft text-brand-green-dark">{decision.confidence}% confidence</Badge>
+          <CardContent className="p-6">
+            {context ? (
+              <div className="space-y-3 text-small">
+                {context.location && (
+                  <div>
+                    <p className="text-caption font-medium text-content-secondary uppercase mb-1">Location</p>
+                    <p>{[context.location.building, context.location.floor, context.location.room].filter(Boolean).join(" · ")}</p>
+                  </div>
+                )}
+                {context.asset && (
+                  <div>
+                    <p className="text-caption font-medium text-content-secondary uppercase mb-1">Asset</p>
+                    <p>{context.asset.name} ({context.asset.asset_type}) — {context.asset.status}</p>
+                  </div>
+                )}
+                {context.asset_history && context.asset_history.length > 0 && (
+                  <div>
+                    <p className="text-caption font-medium text-content-secondary uppercase mb-1">Asset History</p>
+                    <ul className="space-y-1">
+                      {context.asset_history.slice(0, 3).map(h => (
+                        <li key={h.id} className="text-content-muted">
+                          {h.id}: {h.signal.slice(0, 50)}… ({h.status})
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {context.relevant_procedures && context.relevant_procedures.length > 0 && (
+                  <div>
+                    <p className="text-caption font-medium text-content-secondary uppercase mb-1">Procedures</p>
+                    <ul className="list-disc list-inside space-y-1 text-content-muted">
+                      {context.relevant_procedures.map((p, i) => <li key={i}>{p}</li>)}
+                    </ul>
+                  </div>
+                )}
               </div>
-              
-              <Card className="shadow-none border-border">
-                <CardContent className="p-0">
-                  <ul className="divide-y divide-border text-small">
-                    <li className="flex justify-between p-3 px-4">
-                      <span className="text-content-secondary">Priority</span>
-                      <span className="font-semibold">{decision.recommendedPriority}</span>
-                    </li>
-                    <li className="flex justify-between p-3 px-4">
-                      <span className="text-content-secondary">Team</span>
-                      <span className="font-medium">HVAC Maintenance</span>
-                    </li>
-                    <li className="flex justify-between p-3 px-4">
-                      <span className="text-content-secondary">Technician</span>
-                      <span className="font-medium">Ravi Kumar</span>
-                    </li>
-                    <li className="flex justify-between p-3 px-4">
-                      <span className="text-content-secondary">Approval</span>
-                      <span className="font-medium text-brand-green-dark">{decision.approvalRequired ? "Required" : "Auto"}</span>
-                    </li>
-                  </ul>
-                  <div className="p-4 bg-canvas border-t border-border">
-                    <h4 className="text-caption font-semibold tracking-wide uppercase text-content-secondary mb-1">Rationale</h4>
-                    <p className="text-small text-content-secondary leading-relaxed mb-3">
-                      {decision.rationale}
-                    </p>
-                    <div className="flex gap-4">
-                      <Link href={`/app/incidents/${id}/decision`} className="text-small font-medium text-brand-green-dark hover:underline underline-offset-4">Why this decision?</Link>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
+            ) : (
+              <p className="text-small text-content-muted">
+                {understanding ? "Context not yet assembled. Click Assemble." : "Requires Understanding first."}
+              </p>
+            )}
+          </CardContent>
+        </Card>
 
-          {/* Context panel */}
-          <div className="space-y-4">
-            <h3 className="font-semibold text-content-primary">Context</h3>
-            <Card className="shadow-none border-border">
-              <CardContent className="p-0">
-                <ul className="divide-y divide-border text-small">
-                  <li className="flex gap-3 p-3 px-4 items-center">
-                    <AlertCircle className="h-4 w-4 text-content-muted shrink-0" />
-                    <span>Incident <span className="font-mono">{id}</span></span>
-                  </li>
-                  <li className="flex gap-3 p-3 px-4 items-center">
-                    <MapPin className="h-4 w-4 text-content-muted shrink-0" />
-                    <span>{ctx?.location?.room || "Room"}</span>
-                  </li>
-                  <li className="flex gap-3 p-3 px-4 items-center">
-                    <Settings2 className="h-4 w-4 text-content-muted shrink-0" />
-                    <span>{ctx?.asset?.id || "Asset"}</span>
-                  </li>
-                  <li className="flex gap-3 p-3 px-4 items-center">
-                    <History className="h-4 w-4 text-content-muted shrink-0" />
-                    <span>{ctx?.assetHistory?.length || 0} similar incidents</span>
-                  </li>
-                  <li className="flex gap-3 p-3 px-4 items-center">
-                    <User className="h-4 w-4 text-content-muted shrink-0" />
-                    <span>Ravi Kumar</span>
-                  </li>
-                  <li className="flex gap-3 p-3 px-4 items-center">
-                    <Users className="h-4 w-4 text-content-muted shrink-0" />
-                    <span>HVAC Maintenance</span>
-                  </li>
-                  <li className="flex gap-3 p-3 px-4 items-start">
-                    <FileText className="h-4 w-4 text-content-muted shrink-0 mt-0.5" />
-                    <span>Occupied-room water leakage policy</span>
-                  </li>
-                </ul>
-                <div className="p-4 bg-canvas border-t border-border">
-                  <Link href={`/app/incidents/${id}/context`} className="text-small font-medium text-brand-green-dark hover:underline underline-offset-4">View full context</Link>
+        {/* Decision Card */}
+        <Card className="shadow-none border-border">
+          <div className="p-6 pb-4 border-b border-border flex justify-between items-center">
+            <h3 className="font-semibold flex items-center gap-2">
+              <User className="h-5 w-5 text-content-muted" /> Laya Decision
+            </h3>
+            {!decision && context && (
+              <Button size="sm" onClick={triggerDecision} disabled={actionLoading === "decision"}>
+                {actionLoading === "decision" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Evaluate"}
+              </Button>
+            )}
+          </div>
+          <CardContent className="p-6">
+            {decision ? (
+              <div className="space-y-3 text-small">
+                <Row label="Priority" value={decision.recommended_priority} />
+                <Row label="Team" value={decision.recommended_team_id} />
+                <Row label="Technician" value={decision.recommended_technician_id} />
+                <Row label="Confidence" value={`${Math.round(decision.confidence_score * 100)}%`} />
+                <Row label="Approval Required" value={decision.approval_required ? "Yes" : "No"} />
+                <Row label="Escalation" value={decision.escalation_required ? "Yes" : "No"} />
+                {decision.rationale && (
+                  <div>
+                    <p className="text-caption font-medium text-content-secondary uppercase mb-1">Rationale</p>
+                    <p className="text-content-muted">{decision.rationale}</p>
+                  </div>
+                )}
+                <span className="text-caption font-mono bg-surface px-2 py-0.5 rounded text-content-muted">{decision.ai_mode}</span>
+              </div>
+            ) : (
+              <p className="text-small text-content-muted">
+                {context ? "Decision not yet evaluated. Click Evaluate." : "Requires Context first."}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Policy Card */}
+        <Card className="shadow-none border-border">
+          <div className="p-6 pb-4 border-b border-border flex justify-between items-center">
+            <h3 className="font-semibold flex items-center gap-2">
+              <FileText className="h-5 w-5 text-content-muted" /> Policy Gate
+            </h3>
+            {!policy && decision && (
+              <Button size="sm" onClick={triggerPolicy} disabled={actionLoading === "policy"}>
+                {actionLoading === "policy" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Evaluate Policy"}
+              </Button>
+            )}
+          </div>
+          <CardContent className="p-6">
+            {policy ? (
+              <div className="space-y-3 text-small">
+                <div className="flex items-center gap-2">
+                  <span className={`font-semibold text-body px-2 py-0.5 rounded ${
+                    policy.result === "APPROVED" ? "bg-green-100 text-green-800"
+                    : policy.result === "REQUIRES_APPROVAL" ? "bg-yellow-100 text-yellow-800"
+                    : "bg-red-100 text-red-800"
+                  }`}>
+                    {policy.result.replace(/_/g, " ")}
+                  </span>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Evidence panel */}
-          <div className="space-y-4">
-            <h3 className="font-semibold text-content-primary">Evidence</h3>
-            <Card className="shadow-none border-border">
-              <CardContent className="p-4 text-small text-content-secondary">
-                <p className="font-medium text-content-primary mb-1">No evidence yet</p>
-                <p>Evidence will appear after work begins.</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Outcome panel */}
-          {outcome && (
-            <div className="space-y-4">
-              <h3 className="font-semibold text-content-primary">Outcome</h3>
-              <Card className="shadow-none border-border">
-                <CardContent className="p-0 text-small">
-                  <div className="p-4 px-6 border-b border-border">
-                    <Badge variant={outcome.type === "RESOLVED" ? "secondary" : "destructive"} className={outcome.type === "RESOLVED" ? "bg-brand-green-soft text-brand-green-dark" : "bg-error-surface text-error border-error-surface"}>
-                      {outcome.type.replace("_", " ")}
-                    </Badge>
+                <Row label="Rule Matched" value={policy.rule_matched} />
+                <Row label="Required Authority" value={policy.required_authority} />
+                {policy.rule_trace && policy.rule_trace.length > 0 && (
+                  <div>
+                    <p className="text-caption font-medium text-content-secondary uppercase mb-1">Rule Trace</p>
+                    <ul className="list-disc list-inside space-y-1 text-content-muted">
+                      {policy.rule_trace.map((t, i) => <li key={i}>{t}</li>)}
+                    </ul>
                   </div>
-                  <ul className="divide-y divide-border">
-                    <li className="flex justify-between p-3 px-4">
-                      <span className="text-content-secondary">Summary</span>
-                      <span className="font-medium text-right max-w-[200px]">{outcome.summary}</span>
-                    </li>
-                    <li className="flex justify-between p-3 px-4">
-                      <span className="text-content-secondary">Verified By</span>
-                      <span className="font-medium">{outcome.verifiedBy}</span>
-                    </li>
-                    <li className="flex justify-between p-3 px-4">
-                      <span className="text-content-secondary">Time</span>
-                      <span className="font-medium">{new Date(outcome.verifiedAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</span>
-                    </li>
-                    <li className="flex justify-between p-3 px-4">
-                      <span className="text-content-secondary">Memory Status</span>
-                      <span className="font-medium text-brand-green-dark">Recorded to Asset</span>
-                    </li>
-                  </ul>
-                </CardContent>
-              </Card>
+                )}
+              </div>
+            ) : (
+              <p className="text-small text-content-muted">
+                {decision ? "Policy not yet evaluated. Click Evaluate Policy." : "Requires Decision first."}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Outcome Card (if exists) */}
+        {outcome && (
+          <Card className="shadow-none border-border md:col-span-2">
+            <div className="p-6 pb-4 border-b border-border">
+              <h3 className="font-semibold flex items-center gap-2">
+                <Check className="h-5 w-5 text-green-600" /> Outcome
+              </h3>
             </div>
-          )}
-          
-        </div>
+            <CardContent className="p-6">
+              <div className="grid sm:grid-cols-3 gap-4 text-small">
+                <Row label="Resolution" value={outcome.resolution_type} />
+                <Row label="Verified By" value={outcome.verified_by} />
+                <Row label="Rework Count" value={String(outcome.rework_count)} />
+                {outcome.summary && <div className="sm:col-span-3"><Row label="Summary" value={outcome.summary} /></div>}
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
-      {/* Sticky Footer */}
-      <div className="fixed bottom-0 right-0 left-0 md:left-64 bg-canvas/80 backdrop-blur-md border-t border-border p-4 sm:px-8 flex justify-between items-center z-40">
-        <div className="flex gap-4">
-          <Button variant="ghost" className="text-content-secondary hidden sm:inline-flex" asChild>
-            <Link href={`/app/incidents/${id}/context`}>View Context</Link>
-          </Button>
-          <Button variant="ghost" className="text-content-secondary hidden sm:inline-flex">View Evidence</Button>
-          <Button variant="ghost" className="text-content-secondary" asChild>
-            <Link href={`/app/incidents/${id}/replay`}>Replay</Link>
-          </Button>
-        </div>
-        <div>
-          <Button variant="outline" className="bg-surface" asChild>
-            <Link href="/app/graph">Open Graph</Link>
-          </Button>
-        </div>
+      {/* Quick Links */}
+      <div className="flex flex-wrap gap-3 pt-4 border-t border-border">
+        <Button variant="outline" asChild>
+          <Link href={`/app/incidents/${id}/replay`}>
+            <History className="h-4 w-4 mr-2" /> Audit Replay
+          </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link href={`/app/incidents/${id}/understanding`}>
+            <Settings2 className="h-4 w-4 mr-2" /> Understanding Detail
+          </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link href={`/app/incidents/${id}/context`}>
+            <MapPin className="h-4 w-4 mr-2" /> Context Detail
+          </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link href={`/app/incidents/${id}/decision`}>
+            <User className="h-4 w-4 mr-2" /> Decision Detail
+          </Link>
+        </Button>
+        <Button variant="outline" asChild>
+          <Link href={`/app/incidents/${id}/verification`}>
+            <AlertCircle className="h-4 w-4 mr-2" /> Verification
+          </Link>
+        </Button>
       </div>
+    </div>
+  )
+}
 
+// Helper: key-value row
+function Row({ label, value }: { label: string; value?: string | null }) {
+  if (!value) return null
+  return (
+    <div className="flex gap-2">
+      <span className="text-content-secondary shrink-0 w-28">{label}:</span>
+      <span className="font-medium">{value}</span>
     </div>
   )
 }

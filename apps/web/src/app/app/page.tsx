@@ -3,27 +3,96 @@
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
-import { AlertTriangle, MapPin, Clock, ArrowRight, Layers, CheckCircle, RefreshCcw, Loader2 } from "lucide-react"
+import {
+  AlertTriangle, Clock, ArrowRight, Layers,
+  CheckCircle, RefreshCcw, Loader2, RefreshCw, Activity,
+} from "lucide-react"
 import Link from "next/link"
-import { useOpsStore } from "@/domain/store"
-import { useEffect, useState } from "react"
+import { useEffect, useState, useCallback } from "react"
+import {
+  MetricsApi, IncidentApi,
+  BackendMetrics, BackendIncident,
+  DemoApi, isApiError,
+} from "@/domain/api/client"
 
+// ------------------------------------------------------------------
+// Helpers
+// ------------------------------------------------------------------
+function kpiValue(
+  val: number | undefined | null,
+  availability: string | undefined,
+  formatter?: (n: number) => string
+): string {
+  if (availability === "insufficient_data" || val === undefined || val === null) {
+    return "—"
+  }
+  return formatter ? formatter(val) : String(val)
+}
+
+function timeAgo(iso: string) {
+  const diff = Date.now() - new Date(iso).getTime()
+  const mins = Math.floor(diff / 60000)
+  if (mins < 1) return "just now"
+  if (mins < 60) return `${mins}m ago`
+  return `${Math.floor(mins / 60)}h ago`
+}
+
+function statusColor(status: string): string {
+  switch (status) {
+    case "NEW": return "bg-blue-100 text-blue-800"
+    case "IN_PROGRESS": return "bg-green-100 text-green-800"
+    case "AWAITING_VERIFICATION": return "bg-yellow-100 text-yellow-800"
+    case "RESOLVED": case "CLOSED": return "bg-gray-100 text-gray-600"
+    default: return "bg-gray-100 text-gray-600"
+  }
+}
+
+// ------------------------------------------------------------------
+// Component
+// ------------------------------------------------------------------
 export default function AppOverview() {
-  const incidents = useOpsStore(state => state.incidents)
-  
-  // Find any active incidents needing attention (for demo, just OP-2048 if it exists)
-  const incidentIds = Object.keys(incidents)
-  const activeIncidentId = incidentIds.length > 0 ? incidentIds[incidentIds.length - 1] : null
-  const activeIncident = activeIncidentId ? incidents[activeIncidentId] : null
-  
-  // Hydration fix for zustand persist (optional, but good practice to avoid mismatch)
-  const [isHydrated, setIsHydrated] = useState(false)
-  useEffect(() => setIsHydrated(true), [])
-  
-  const resetDemo = useOpsStore(state => state.resetDemo)
+  const [metrics,   setMetrics]   = useState<BackendMetrics | null>(null)
+  const [incidents, setIncidents] = useState<BackendIncident[]>([])
+  const [loading,   setLoading]   = useState(true)
+  const [error,     setError]     = useState<string | null>(null)
+  const [resetting, setResetting] = useState(false)
+
+  const fetchData = useCallback(async () => {
+    setLoading(true); setError(null)
+    try {
+      const [m, inc] = await Promise.all([
+        MetricsApi.getOperations(),
+        IncidentApi.list(),
+      ])
+      setMetrics(m)
+      setIncidents(inc.incidents || [])
+    } catch (e) {
+      setError(isApiError(e) ? e.message : "Could not reach backend.")
+    } finally { setLoading(false) }
+  }, [])
+
+  useEffect(() => { fetchData() }, [fetchData])
+
+  const handleDemoReset = async () => {
+    setResetting(true)
+    try {
+      await DemoApi.reset()
+      await fetchData()
+    } catch (e) {
+      alert(isApiError(e) ? e.message : "Demo reset failed.")
+    } finally { setResetting(false) }
+  }
+
+  const isInsufficient = metrics?.availability === "insufficient_data"
+
+  // Find first active incident for "Attention Required" card
+  const activeIncident = incidents.find(i =>
+    !["RESOLVED", "CLOSED"].includes(i.status)
+  ) || null
 
   return (
     <div className="space-y-8 max-w-7xl mx-auto pb-20">
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -31,8 +100,18 @@ export default function AppOverview() {
           <p className="text-body text-content-secondary mt-1">What needs attention right now?</p>
         </div>
         <div className="flex items-center gap-3">
-          <Button variant="ghost" onClick={resetDemo} className="text-content-muted hover:text-error text-small" title="Reset Demo Data">
+          <Button
+            variant="ghost"
+            onClick={handleDemoReset}
+            disabled={resetting}
+            className="text-content-muted hover:text-error text-small"
+            title="Reset Demo Data via Backend"
+          >
+            {resetting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
             RESET DEMO
+          </Button>
+          <Button variant="outline" onClick={fetchData} size="sm" disabled={loading}>
+            <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} /> Refresh
           </Button>
           <Button variant="outline" asChild>
             <Link href="/app/incidents">View Incidents</Link>
@@ -43,27 +122,81 @@ export default function AppOverview() {
         </div>
       </div>
 
-      {/* KPI Cards */}
+      {/* Backend unavailable banner */}
+      {error && (
+        <div className="flex items-start gap-3 p-4 rounded-lg border border-red-200 bg-red-50">
+          <AlertTriangle className="h-5 w-5 text-red-500 shrink-0" />
+          <div>
+            <p className="font-medium text-red-800 text-small">Backend unavailable</p>
+            <p className="text-small text-red-600">{error}</p>
+          </div>
+          <Button variant="outline" size="sm" onClick={fetchData} className="ml-auto shrink-0">Retry</Button>
+        </div>
+      )}
+
+      {/* Insufficient data notice */}
+      {!error && !loading && isInsufficient && (
+        <div className="flex items-start gap-3 p-4 rounded-lg border border-yellow-200 bg-yellow-50">
+          <Activity className="h-5 w-5 text-yellow-600 shrink-0" />
+          <p className="text-small text-yellow-800">
+            Backend reports insufficient data for metric calculations.
+            Run <code className="bg-yellow-100 px-1 rounded font-mono">opspilot demo</code> to seed data, or complete incidents to generate metrics.
+          </p>
+        </div>
+      )}
+
+      {/* KPI Cards — backend metrics, never fabricated */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
         <Card className="p-4 shadow-none border-border">
           <p className="text-small font-medium text-content-secondary mb-1">Open</p>
-          <p className="text-h2 font-semibold">12</p>
+          {loading
+            ? <Loader2 className="h-5 w-5 animate-spin text-content-muted" />
+            : <p className="text-h2 font-semibold">
+                {isInsufficient ? <span className="text-h3 text-content-muted">—</span> : (metrics?.open_incidents ?? "—")}
+              </p>
+          }
         </Card>
+
         <Card className="p-4 shadow-none border-border">
-          <p className="text-small font-medium text-content-secondary mb-1">At Risk</p>
-          <p className="text-h2 font-semibold text-error">3</p>
+          <p className="text-small font-medium text-content-secondary mb-1">Total</p>
+          {loading
+            ? <Loader2 className="h-5 w-5 animate-spin text-content-muted" />
+            : <p className="text-h2 font-semibold">{metrics?.total_incidents ?? "—"}</p>
+          }
         </Card>
+
         <Card className="p-4 shadow-none border-border">
-          <p className="text-small font-medium text-content-secondary mb-1">In Progress</p>
-          <p className="text-h2 font-semibold">5</p>
+          <p className="text-small font-medium text-content-secondary mb-1">MTTA</p>
+          {loading
+            ? <Loader2 className="h-5 w-5 animate-spin text-content-muted" />
+            : <p className="text-h2 font-semibold">
+                {isInsufficient
+                  ? <span className="text-h3 text-content-muted">Insufficient data</span>
+                  : kpiValue(metrics?.mtta_minutes, metrics?.availability, n => `${Math.round(n)}m`)}
+              </p>
+          }
         </Card>
+
         <Card className="p-4 shadow-none border-border">
-          <p className="text-small font-medium text-content-secondary mb-1">Awaiting Verification</p>
-          <p className="text-h2 font-semibold">2</p>
+          <p className="text-small font-medium text-content-secondary mb-1">MTTR</p>
+          {loading
+            ? <Loader2 className="h-5 w-5 animate-spin text-content-muted" />
+            : <p className="text-h2 font-semibold">
+                {isInsufficient
+                  ? <span className="text-h3 text-content-muted">Insufficient data</span>
+                  : kpiValue(metrics?.mttr_minutes, metrics?.availability, n => `${Math.round(n)}m`)}
+              </p>
+          }
         </Card>
+
         <Card className="p-4 shadow-none border-border">
-          <p className="text-small font-medium text-content-secondary mb-1">Resolved Today</p>
-          <p className="text-h2 font-semibold text-brand-green-dark">7</p>
+          <p className="text-small font-medium text-content-secondary mb-1">Resolved</p>
+          {loading
+            ? <Loader2 className="h-5 w-5 animate-spin text-content-muted" />
+            : <p className="text-h2 font-semibold text-brand-green-dark">
+                {metrics?.resolved_incidents ?? "—"}
+              </p>
+          }
         </Card>
       </div>
 
@@ -71,10 +204,17 @@ export default function AppOverview() {
       <div className="space-y-4">
         <div className="flex justify-between items-end">
           <h2 className="text-h2 font-semibold">Attention Required</h2>
-          <span className="text-small text-content-secondary">{activeIncident ? "1 incident needs action" : "No immediate actions required"}</span>
+          <span className="text-small text-content-secondary">
+            {loading ? "Loading…" : activeIncident ? "1 incident needs action" : "No immediate actions required"}
+          </span>
         </div>
-        
-        {isHydrated && activeIncident ? (
+
+        {loading ? (
+          <Card className="p-6 border-border flex items-center justify-center">
+            <Loader2 className="h-5 w-5 animate-spin text-content-muted mr-3" />
+            <span className="text-content-secondary text-small">Loading from backend…</span>
+          </Card>
+        ) : activeIncident ? (
           <Card className="p-6 border-border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-6 hover:border-brand-green/30 transition-colors">
             <div className="flex items-start gap-4">
               <div className="bg-warning-surface text-warning p-2 rounded-lg mt-1">
@@ -83,17 +223,16 @@ export default function AppOverview() {
               <div>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="font-mono text-small text-content-secondary">{activeIncident.id}</span>
-                  {activeIncident.priority && (
-                    <Badge variant="warning" className="bg-error-surface text-error border-error-surface">{activeIncident.priority}</Badge>
-                  )}
-                  <Badge variant="secondary">{activeIncident.status}</Badge>
+                  <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusColor(activeIncident.status)}`}>
+                    {activeIncident.status.replace(/_/g, " ")}
+                  </span>
                 </div>
-                <h3 className="text-h3 font-semibold mb-3">
-                  {activeIncident.extractedSignal?.issue ? `${activeIncident.extractedSignal.issue} in ${activeIncident.extractedSignal.asset}` : "New Signal Reported"}
-                </h3>
-                <div className="flex flex-wrap items-center gap-4 text-small text-content-secondary">
-                  <span className="flex items-center gap-1.5"><MapPin className="h-4 w-4" /> {activeIncident.extractedSignal?.location || "Unknown Location"}</span>
-                  <span className="flex items-center gap-1.5 text-error font-medium"><Clock className="h-4 w-4" /> Due in 42 min</span>
+                <h3 className="text-h3 font-semibold mb-2 line-clamp-2">{activeIncident.signal}</h3>
+                <div className="flex flex-wrap items-center gap-3 text-small text-content-secondary">
+                  <span>Reporter: {activeIncident.reporter_name}</span>
+                  <span className="flex items-center gap-1">
+                    <Clock className="h-4 w-4" /> {timeAgo(activeIncident.created_at)}
+                  </span>
                 </div>
               </div>
             </div>
@@ -105,7 +244,7 @@ export default function AppOverview() {
           </Card>
         ) : (
           <Card className="p-6 border-border shadow-sm flex items-center justify-center text-content-secondary text-small bg-surface/50">
-            {isHydrated ? "No active incidents. You can report a new one." : <Loader2 className="animate-spin h-5 w-5" />}
+            {error ? "Backend unavailable." : "No active incidents. Report a new one."}
           </Card>
         )}
       </div>
@@ -115,36 +254,37 @@ export default function AppOverview() {
         <div className="space-y-6">
           <Card className="shadow-none border-border">
             <div className="p-6 pb-4 border-b border-border">
-              <h3 className="font-semibold">Operational Signals</h3>
+              <h3 className="font-semibold">Recent Incidents</h3>
             </div>
             <CardContent className="p-0">
-              <ul className="divide-y divide-border">
-                <li className="p-4 px-6 flex items-center gap-3 text-small">
-                  <Layers className="h-5 w-5 text-content-muted" />
-                  <span>2 similar incidents on AC-204</span>
-                </li>
-                <li className="p-4 px-6 flex items-center gap-3 text-small">
-                  <CheckCircle className="h-5 w-5 text-brand-green" />
-                  <span>HVAC capacity available</span>
-                </li>
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-none border-border">
-            <div className="p-6 pb-4 border-b border-border">
-              <h3 className="font-semibold">Recurring Issues</h3>
-            </div>
-            <CardContent className="p-0">
-              <ul className="divide-y divide-border">
-                <li className="p-4 px-6 flex items-center justify-between text-small">
-                  <div className="flex items-center gap-3">
-                    <RefreshCcw className="h-5 w-5 text-content-muted" />
-                    <span>AC-204</span>
-                  </div>
-                  <span className="text-content-secondary">2 incidents</span>
-                </li>
-              </ul>
+              {loading ? (
+                <div className="p-6 flex justify-center">
+                  <Loader2 className="h-5 w-5 animate-spin text-content-muted" />
+                </div>
+              ) : incidents.length === 0 ? (
+                <p className="p-6 text-small text-content-muted">
+                  No incidents. Run <code className="font-mono bg-surface px-1 rounded">opspilot demo</code>.
+                </p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {incidents.slice(0, 4).map(inc => (
+                    <li key={inc.id} className="p-4 px-6 flex items-center justify-between text-small gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Layers className="h-4 w-4 text-content-muted shrink-0" />
+                        <div className="min-w-0">
+                          <Link href={`/app/incidents/${inc.id}`} className="font-mono text-content-secondary hover:text-content-primary">
+                            {inc.id}
+                          </Link>
+                          <p className="text-content-muted truncate">{inc.signal.slice(0, 40)}…</p>
+                        </div>
+                      </div>
+                      <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${statusColor(inc.status)}`}>
+                        {inc.status.replace(/_/g, " ")}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -152,39 +292,52 @@ export default function AppOverview() {
         <div className="space-y-6">
           <Card className="shadow-none border-border">
             <div className="p-6 pb-4 border-b border-border">
-              <h3 className="font-semibold">Recent Activity</h3>
+              <h3 className="font-semibold">Metrics Summary</h3>
             </div>
             <CardContent className="p-0">
-              <ul className="divide-y divide-border">
-                {activeIncident?.events.slice(-2).reverse().map(evt => (
-                  <li key={evt.id} className="p-4 px-6 flex items-start gap-4">
-                    <span className="font-mono text-caption text-content-muted mt-1 whitespace-nowrap">
-                      {new Date(evt.timestamp).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-                    </span>
-                    <p className="text-small">{evt.description}</p>
-                  </li>
-                ))}
-                {!activeIncident && (
-                  <li className="p-4 px-6 text-small text-content-muted">No recent activity</li>
-                )}
-              </ul>
-            </CardContent>
-          </Card>
-
-          <Card className="shadow-none border-border">
-            <div className="p-6 pb-4 border-b border-border flex justify-between items-center">
-              <h3 className="font-semibold">SLA Risks</h3>
-            </div>
-            <CardContent className="p-0">
-              <ul className="divide-y divide-border">
-                <li className="p-4 px-6 flex items-center justify-between text-small">
-                  <div className="flex items-center gap-3">
-                    <Clock className="h-5 w-5 text-error" />
-                    <span className="font-mono">TASK-812</span>
-                  </div>
-                  <span className="text-error font-medium">At risk</span>
+              <ul className="divide-y divide-border text-small">
+                <li className="p-4 px-6 flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-content-secondary">
+                    <CheckCircle className="h-4 w-4 text-green-500" /> SLA Compliance
+                  </span>
+                  <span className="font-medium">
+                    {loading ? "…"
+                      : isInsufficient ? "Insufficient data"
+                      : metrics?.sla_compliance_rate !== undefined
+                        ? `${Math.round(metrics.sla_compliance_rate * 100)}%`
+                        : "—"}
+                  </span>
+                </li>
+                <li className="p-4 px-6 flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-content-secondary">
+                    <RefreshCcw className="h-4 w-4 text-orange-500" /> Rework Rate
+                  </span>
+                  <span className="font-medium">
+                    {loading ? "…"
+                      : isInsufficient ? "Insufficient data"
+                      : metrics?.rework_rate !== undefined
+                        ? `${Math.round(metrics.rework_rate * 100)}%`
+                        : "—"}
+                  </span>
+                </li>
+                <li className="p-4 px-6 flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-content-secondary">
+                    <CheckCircle className="h-4 w-4 text-brand-green" /> First-time Resolution
+                  </span>
+                  <span className="font-medium">
+                    {loading ? "…"
+                      : isInsufficient ? "Insufficient data"
+                      : metrics?.first_time_resolution_rate !== undefined
+                        ? `${Math.round(metrics.first_time_resolution_rate * 100)}%`
+                        : "—"}
+                  </span>
                 </li>
               </ul>
+              <div className="p-4 px-6">
+                <Link href="/app/analytics" className="text-small text-brand-green-dark hover:underline">
+                  View full analytics →
+                </Link>
+              </div>
             </CardContent>
           </Card>
         </div>

@@ -1,10 +1,10 @@
-use opspilot_api::config::Config;
-use opspilot_api::db::init_db;
-use opspilot_api::http::create_router;
 use axum::{
     body::Body,
     http::{Request, StatusCode},
 };
+use opspilot_api::config::Config;
+use opspilot_api::db::init_db;
+use opspilot_api::http::create_router;
 use serde_json::{json, Value};
 use std::sync::Arc;
 use tower::ServiceExt;
@@ -53,7 +53,9 @@ async fn test_slice_a_b_c_d_full_flow() {
     let response = app.oneshot(req).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let inc_res: Value = serde_json::from_slice(&body_bytes).unwrap();
     let inc_id = inc_res["id"].as_str().unwrap();
     assert!(inc_id.starts_with("OP-"));
@@ -79,7 +81,9 @@ async fn test_slice_a_b_c_d_full_flow() {
     let response = app.oneshot(req).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let und_res: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(und_res["incident_id"], inc_id);
     assert_eq!(und_res["category_candidate"], "HVAC");
@@ -94,7 +98,9 @@ async fn test_slice_a_b_c_d_full_flow() {
     let response = app.oneshot(req).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let ctx_res: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(ctx_res["incident_id"], inc_id);
 
@@ -108,7 +114,9 @@ async fn test_slice_a_b_c_d_full_flow() {
     let response = app.oneshot(req).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let dec_res: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(dec_res["incident_id"], inc_id);
     assert_eq!(dec_res["recommendation"]["recommended_priority"], "HIGH");
@@ -121,7 +129,9 @@ async fn test_slice_a_b_c_d_full_flow() {
         .body(Body::empty())
         .unwrap();
     let response = app.oneshot(req).await.unwrap();
-    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let final_inc: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(final_inc["status"], "reported");
 }

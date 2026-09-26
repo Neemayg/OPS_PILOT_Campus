@@ -53,13 +53,24 @@ impl LayaClient {
         // Deterministic fallback evaluator if Laya HTTP service is offline/test
         info!("Using fallback Laya decision evaluator");
         let signal_lower = raw_signal.to_lowercase();
-        let context_str = serde_json::to_string(context_payload).unwrap_or_default().to_lowercase();
+        let context_str = serde_json::to_string(context_payload)
+            .unwrap_or_default()
+            .to_lowercase();
 
-        let (routing, priority, approval, escalation, confidence) = if signal_lower.contains("ac") || signal_lower.contains("hvac") || context_str.contains("hvac") {
+        let (routing, priority, approval, escalation, confidence) = if signal_lower.contains("ac")
+            || signal_lower.contains("hvac")
+            || context_str.contains("hvac")
+        {
             ("HVAC", "HIGH", true, "SUPERVISOR", 0.94)
-        } else if signal_lower.contains("spark") || signal_lower.contains("electric") || context_str.contains("electrical") {
+        } else if signal_lower.contains("spark")
+            || signal_lower.contains("electric")
+            || context_str.contains("electrical")
+        {
             ("Electrical", "CRITICAL", true, "FACILITIES_MANAGER", 0.96)
-        } else if signal_lower.contains("water") || signal_lower.contains("plumb") || context_str.contains("plumbing") {
+        } else if signal_lower.contains("water")
+            || signal_lower.contains("plumb")
+            || context_str.contains("plumbing")
+        {
             ("Plumbing", "HIGH", false, "NONE", 0.90)
         } else {
             ("General_Facilities", "NORMAL", false, "NONE", 0.85)

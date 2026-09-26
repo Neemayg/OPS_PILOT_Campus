@@ -15,7 +15,13 @@ impl PolicyEvaluator {
         let actor_auth = ActorAuthority::from_str(&input.actor_authority);
 
         // Valid recognized operational routing teams
-        let valid_routings = vec!["HVAC", "Electrical", "Plumbing", "AV_IT", "General_Facilities"];
+        let valid_routings = vec![
+            "HVAC",
+            "Electrical",
+            "Plumbing",
+            "AV_IT",
+            "General_Facilities",
+        ];
 
         // Valid action vocabulary
         let valid_actions = vec![
@@ -36,7 +42,10 @@ impl PolicyEvaluator {
             "ESCALATE_INCIDENT" => ActorAuthority::Supervisor,
             "ASSIGN_TASK" => ActorAuthority::Technician,
             "CREATE_TASK" => {
-                if input.recommended_priority == "HIGH" || input.recommended_priority == "CRITICAL" || input.requires_approval {
+                if input.recommended_priority == "HIGH"
+                    || input.recommended_priority == "CRITICAL"
+                    || input.requires_approval
+                {
                     ActorAuthority::Supervisor
                 } else {
                     ActorAuthority::Technician
@@ -58,7 +67,10 @@ impl PolicyEvaluator {
             rule_id: "POL-CAMPUSOPS-SAFETY-001".to_string(),
             description: "Tier 3 & Safety Critical Prohibits Autonomous Execution".to_string(),
             condition: "is_safety_critical == true OR is_tier3_action == true".to_string(),
-            observed: format!("safety_critical={}, tier3={}", input.is_safety_critical, input.is_tier3_action),
+            observed: format!(
+                "safety_critical={}, tier3={}",
+                input.is_safety_critical, input.is_tier3_action
+            ),
             matched: is_safety_gate,
             effect: "ESCALATE".to_string(),
             required_authority: "FACILITIES_MANAGER".to_string(),
@@ -98,8 +110,12 @@ impl PolicyEvaluator {
         trace.push(RuleTraceItem {
             rule_id: "POL-CAMPUSOPS-ROUTING-001".to_string(),
             description: "Validate Action Vocabulary & Operational Routing Team".to_string(),
-            condition: "proposed_action IN vocabulary AND recommended_routing IN canonical_teams".to_string(),
-            observed: format!("action='{}', routing='{}'", input.proposed_action, input.recommended_routing),
+            condition: "proposed_action IN vocabulary AND recommended_routing IN canonical_teams"
+                .to_string(),
+            observed: format!(
+                "action='{}', routing='{}'",
+                input.proposed_action, input.recommended_routing
+            ),
             matched: is_routing_gate,
             effect: "CLARIFICATION_REQUIRED".to_string(),
             required_authority: "STUDENT".to_string(),
@@ -132,7 +148,10 @@ impl PolicyEvaluator {
             rule_id: "POL-CAMPUSOPS-AUTH-001".to_string(),
             description: "Validate Actor Authority Level Against Required Level".to_string(),
             condition: "actor_authority >= required_authority".to_string(),
-            observed: format!("actor_auth={:?}, req_auth={:?}", actor_auth, action_required_auth),
+            observed: format!(
+                "actor_auth={:?}, req_auth={:?}",
+                actor_auth, action_required_auth
+            ),
             matched: is_unauthorized,
             effect: "DENY".to_string(),
             required_authority: action_required_auth.to_string(),
@@ -201,9 +220,14 @@ impl PolicyEvaluator {
         if low_laya_conf || low_und_conf {
             trace.push(RuleTraceItem {
                 rule_id: "POL-CAMPUSOPS-CONF-001".to_string(),
-                description: "Require Human Approval for Low AI Confidence Scores (< 0.70)".to_string(),
-                condition: "laya_confidence >= 0.70 AND understanding_confidence >= 0.70".to_string(),
-                observed: format!("laya_conf={:.2}, und_conf={:?}", input.laya_confidence, input.understanding_confidence),
+                description: "Require Human Approval for Low AI Confidence Scores (< 0.70)"
+                    .to_string(),
+                condition: "laya_confidence >= 0.70 AND understanding_confidence >= 0.70"
+                    .to_string(),
+                observed: format!(
+                    "laya_conf={:.2}, und_conf={:?}",
+                    input.laya_confidence, input.understanding_confidence
+                ),
                 matched: true,
                 effect: "REQUIRES_APPROVAL".to_string(),
                 required_authority: "SUPERVISOR".to_string(),
@@ -238,9 +262,15 @@ impl PolicyEvaluator {
         if high_priority {
             trace.push(RuleTraceItem {
                 rule_id: "POL-CAMPUSOPS-HP-001".to_string(),
-                description: "High Urgency / High Priority Requires Supervisor Approval".to_string(),
-                condition: "recommended_priority IN ['HIGH', 'CRITICAL'] OR requires_approval == true".to_string(),
-                observed: format!("priority='{}', approval={}", input.recommended_priority, input.requires_approval),
+                description: "High Urgency / High Priority Requires Supervisor Approval"
+                    .to_string(),
+                condition:
+                    "recommended_priority IN ['HIGH', 'CRITICAL'] OR requires_approval == true"
+                        .to_string(),
+                observed: format!(
+                    "priority='{}', approval={}",
+                    input.recommended_priority, input.requires_approval
+                ),
                 matched: true,
                 effect: "REQUIRES_APPROVAL".to_string(),
                 required_authority: "SUPERVISOR".to_string(),

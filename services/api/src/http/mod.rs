@@ -23,8 +23,7 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
         .route("/api/v1/health", get(handlers::health::health_check))
         .route(
             "/api/v1/incidents",
-            post(handlers::incidents::create_incident)
-                .get(handlers::incidents::list_incidents),
+            post(handlers::incidents::create_incident).get(handlers::incidents::list_incidents),
         )
         .route(
             "/api/v1/incidents/:id",
@@ -37,31 +36,22 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
         )
         .route(
             "/api/v1/incidents/:id/context",
-            post(handlers::context::build_context)
-                .get(handlers::context::get_context),
+            post(handlers::context::build_context).get(handlers::context::get_context),
         )
         .route(
             "/api/v1/incidents/:id/decision",
-            post(handlers::decision::evaluate_decision)
-                .get(handlers::decision::get_decision),
+            post(handlers::decision::evaluate_decision).get(handlers::decision::get_decision),
         )
         .route(
             "/api/v1/incidents/:id/policy-evaluation",
-            post(handlers::policy::evaluate_policy)
-                .get(handlers::policy::get_policy_evaluation),
+            post(handlers::policy::evaluate_policy).get(handlers::policy::get_policy_evaluation),
         )
         .route(
             "/api/v1/incidents/:id/task",
             post(handlers::task::create_task),
         )
-        .route(
-            "/api/v1/tasks",
-            get(handlers::task::list_tasks),
-        )
-        .route(
-            "/api/v1/tasks/:id",
-            get(handlers::task::get_task),
-        )
+        .route("/api/v1/tasks", get(handlers::task::list_tasks))
+        .route("/api/v1/tasks/:id", get(handlers::task::get_task))
         .route(
             "/api/v1/tasks/:id/approve",
             post(handlers::task::approve_task),
@@ -70,18 +60,14 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             "/api/v1/tasks/:id/assign",
             post(handlers::task::assign_task),
         )
-        .route(
-            "/api/v1/tasks/:id/start",
-            post(handlers::task::start_task),
-        )
+        .route("/api/v1/tasks/:id/start", post(handlers::task::start_task))
         .route(
             "/api/v1/tasks/:id/complete",
             post(handlers::task::complete_task),
         )
         .route(
             "/api/v1/tasks/:id/evidence",
-            post(handlers::evidence::upload_evidence)
-                .get(handlers::evidence::list_task_evidence),
+            post(handlers::evidence::upload_evidence).get(handlers::evidence::list_task_evidence),
         )
         .route(
             "/api/v1/evidence/:id",
@@ -132,10 +118,7 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             "/api/v1/memory/recurrence/:incident_id",
             get(handlers::memory::get_recurrence_info),
         )
-        .route(
-            "/api/v1/demo/reset",
-            post(handlers::demo::reset_demo_data),
-        )
+        .route("/api/v1/demo/reset", post(handlers::demo::reset_demo_data))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)

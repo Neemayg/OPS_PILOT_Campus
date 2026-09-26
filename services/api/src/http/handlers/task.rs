@@ -85,15 +85,11 @@ pub async fn approve_task(
     payload: Option<Json<ApproveTaskRequest>>,
 ) -> Result<Json<TaskResponse>, AppError> {
     let (actor_id, actor_authority) = get_actor_info(&headers);
-    let req = payload.map(|p| p.0).unwrap_or(ApproveTaskRequest { comments: None });
-    let resp = TaskWorkflowService::approve_task(
-        &pool,
-        &task_id,
-        req,
-        &actor_id,
-        &actor_authority,
-    )
-    .await?;
+    let req = payload
+        .map(|p| p.0)
+        .unwrap_or(ApproveTaskRequest { comments: None });
+    let resp = TaskWorkflowService::approve_task(&pool, &task_id, req, &actor_id, &actor_authority)
+        .await?;
     Ok(Json(resp))
 }
 
@@ -104,15 +100,11 @@ pub async fn assign_task(
     payload: Option<Json<AssignTaskRequest>>,
 ) -> Result<Json<TaskResponse>, AppError> {
     let (actor_id, actor_authority) = get_actor_info(&headers);
-    let req = payload.map(|p| p.0).unwrap_or(AssignTaskRequest { assignee_id: None });
-    let resp = TaskWorkflowService::assign_task(
-        &pool,
-        &task_id,
-        req,
-        &actor_id,
-        &actor_authority,
-    )
-    .await?;
+    let req = payload
+        .map(|p| p.0)
+        .unwrap_or(AssignTaskRequest { assignee_id: None });
+    let resp =
+        TaskWorkflowService::assign_task(&pool, &task_id, req, &actor_id, &actor_authority).await?;
     Ok(Json(resp))
 }
 

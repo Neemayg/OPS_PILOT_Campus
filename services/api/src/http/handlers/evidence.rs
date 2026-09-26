@@ -48,7 +48,9 @@ pub async fn upload_evidence(
 
     let (file_bytes, filename, default_mime) = if let Some(b64) = &payload.content_base64 {
         let bytes = base64_decode(b64)?;
-        let fname = payload.filename.unwrap_or_else(|| "evidence.jpg".to_string());
+        let fname = payload
+            .filename
+            .unwrap_or_else(|| "evidence.jpg".to_string());
         let mime = "image/jpeg".to_string();
         (bytes, fname, mime)
     } else if let Some(txt) = &payload.note_text {
@@ -58,12 +60,16 @@ pub async fn upload_evidence(
         (bytes, fname, mime)
     } else if let Some(meta) = &payload.metadata {
         let bytes = serde_json::to_vec(meta).unwrap_or_default();
-        let fname = payload.filename.unwrap_or_else(|| "checklist.json".to_string());
+        let fname = payload
+            .filename
+            .unwrap_or_else(|| "checklist.json".to_string());
         let mime = "application/json".to_string();
         (bytes, fname, mime)
     } else {
         let bytes = b"Evidence submitted".to_vec();
-        let fname = payload.filename.unwrap_or_else(|| "evidence.bin".to_string());
+        let fname = payload
+            .filename
+            .unwrap_or_else(|| "evidence.bin".to_string());
         let mime = "text/plain".to_string();
         (bytes, fname, mime)
     };

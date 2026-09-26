@@ -154,8 +154,8 @@ pub struct IncidentPolicyEvaluationRow {
     pub permitted_actions: String, // JSON string
     pub blocked_actions: String,   // JSON string
     pub required_authority: String,
-    pub matched_rules: String,     // JSON string
-    pub rule_trace: String,        // JSON string
+    pub matched_rules: String, // JSON string
+    pub rule_trace: String,    // JSON string
     pub conflict_details: Option<String>,
     pub created_at: String,
 }

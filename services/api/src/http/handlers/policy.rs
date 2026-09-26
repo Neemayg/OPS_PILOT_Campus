@@ -77,12 +77,18 @@ pub async fn evaluate_policy(
         || raw_signal_lower.contains("emergency")
         || raw_signal_lower.contains("chemical");
 
-    let is_tier3_action = raw_signal_lower.contains("chemical") || raw_signal_lower.contains("electrical hazard");
+    let is_tier3_action =
+        raw_signal_lower.contains("chemical") || raw_signal_lower.contains("electrical hazard");
 
     let actor_id = headers
         .get("x-actor-id")
         .and_then(|h| h.to_str().ok())
-        .unwrap_or_else(|| incident.reporter_id.as_deref().unwrap_or("system:anonymous"))
+        .unwrap_or_else(|| {
+            incident
+                .reporter_id
+                .as_deref()
+                .unwrap_or("system:anonymous")
+        })
         .to_string();
 
     let actor_authority = headers

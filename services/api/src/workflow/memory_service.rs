@@ -11,7 +11,10 @@ use serde_json::json;
 pub struct OperationalMemoryService;
 
 impl OperationalMemoryService {
-    pub async fn get_asset_history(pool: &DbPool, asset_id: &str) -> Result<AssetHistoryResponse, AppError> {
+    pub async fn get_asset_history(
+        pool: &DbPool,
+        asset_id: &str,
+    ) -> Result<AssetHistoryResponse, AppError> {
         let incidents = sqlx::query_as::<_, Incident>(
             "SELECT id, raw_signal, reporter_id, location_id, asset_id, status, created_at, updated_at FROM incidents WHERE asset_id = ? ORDER BY created_at DESC",
         )
@@ -25,10 +28,11 @@ impl OperationalMemoryService {
         let mut total_reworks: usize = 0;
 
         for inc in &incidents {
-            let inc_tasks = sqlx::query_as::<_, TaskRow>("SELECT * FROM tasks WHERE incident_id = ?")
-                .bind(&inc.id)
-                .fetch_all(pool)
-                .await?;
+            let inc_tasks =
+                sqlx::query_as::<_, TaskRow>("SELECT * FROM tasks WHERE incident_id = ?")
+                    .bind(&inc.id)
+                    .fetch_all(pool)
+                    .await?;
 
             for t_row in inc_tasks {
                 if let Ok(t_resp) = TaskWorkflowService::get_task_by_id(pool, &t_row.id).await {
@@ -36,10 +40,12 @@ impl OperationalMemoryService {
                 }
             }
 
-            let inc_verifs = sqlx::query_as::<_, VerificationRow>("SELECT * FROM verifications WHERE incident_id = ? ORDER BY created_at DESC")
-                .bind(&inc.id)
-                .fetch_all(pool)
-                .await?;
+            let inc_verifs = sqlx::query_as::<_, VerificationRow>(
+                "SELECT * FROM verifications WHERE incident_id = ? ORDER BY created_at DESC",
+            )
+            .bind(&inc.id)
+            .fetch_all(pool)
+            .await?;
 
             for v in inc_verifs {
                 if v.result == "REWORK_REQUIRED" {
@@ -48,10 +54,12 @@ impl OperationalMemoryService {
                 verifications.push(v.into());
             }
 
-            let inc_outcomes = sqlx::query_as::<_, OutcomeRow>("SELECT * FROM outcomes WHERE incident_id = ? ORDER BY created_at DESC")
-                .bind(&inc.id)
-                .fetch_all(pool)
-                .await?;
+            let inc_outcomes = sqlx::query_as::<_, OutcomeRow>(
+                "SELECT * FROM outcomes WHERE incident_id = ? ORDER BY created_at DESC",
+            )
+            .bind(&inc.id)
+            .fetch_all(pool)
+            .await?;
 
             for o in inc_outcomes {
                 outcomes.push(o.into());
@@ -71,7 +79,10 @@ impl OperationalMemoryService {
         })
     }
 
-    pub async fn get_location_history(pool: &DbPool, location_id: &str) -> Result<LocationHistoryResponse, AppError> {
+    pub async fn get_location_history(
+        pool: &DbPool,
+        location_id: &str,
+    ) -> Result<LocationHistoryResponse, AppError> {
         let incidents = sqlx::query_as::<_, Incident>(
             "SELECT id, raw_signal, reporter_id, location_id, asset_id, status, created_at, updated_at FROM incidents WHERE location_id = ? ORDER BY created_at DESC",
         )
@@ -85,10 +96,11 @@ impl OperationalMemoryService {
         let mut total_reworks: usize = 0;
 
         for inc in &incidents {
-            let inc_tasks = sqlx::query_as::<_, TaskRow>("SELECT * FROM tasks WHERE incident_id = ?")
-                .bind(&inc.id)
-                .fetch_all(pool)
-                .await?;
+            let inc_tasks =
+                sqlx::query_as::<_, TaskRow>("SELECT * FROM tasks WHERE incident_id = ?")
+                    .bind(&inc.id)
+                    .fetch_all(pool)
+                    .await?;
 
             for t_row in inc_tasks {
                 if let Ok(t_resp) = TaskWorkflowService::get_task_by_id(pool, &t_row.id).await {
@@ -96,10 +108,12 @@ impl OperationalMemoryService {
                 }
             }
 
-            let inc_verifs = sqlx::query_as::<_, VerificationRow>("SELECT * FROM verifications WHERE incident_id = ? ORDER BY created_at DESC")
-                .bind(&inc.id)
-                .fetch_all(pool)
-                .await?;
+            let inc_verifs = sqlx::query_as::<_, VerificationRow>(
+                "SELECT * FROM verifications WHERE incident_id = ? ORDER BY created_at DESC",
+            )
+            .bind(&inc.id)
+            .fetch_all(pool)
+            .await?;
 
             for v in inc_verifs {
                 if v.result == "REWORK_REQUIRED" {
@@ -108,10 +122,12 @@ impl OperationalMemoryService {
                 verifications.push(v.into());
             }
 
-            let inc_outcomes = sqlx::query_as::<_, OutcomeRow>("SELECT * FROM outcomes WHERE incident_id = ? ORDER BY created_at DESC")
-                .bind(&inc.id)
-                .fetch_all(pool)
-                .await?;
+            let inc_outcomes = sqlx::query_as::<_, OutcomeRow>(
+                "SELECT * FROM outcomes WHERE incident_id = ? ORDER BY created_at DESC",
+            )
+            .bind(&inc.id)
+            .fetch_all(pool)
+            .await?;
 
             for o in inc_outcomes {
                 outcomes.push(o.into());
@@ -131,11 +147,16 @@ impl OperationalMemoryService {
         })
     }
 
-    pub async fn get_technician_history(pool: &DbPool, technician_id: &str) -> Result<serde_json::Value, AppError> {
-        let task_rows = sqlx::query_as::<_, TaskRow>("SELECT * FROM tasks WHERE assigned_to = ? ORDER BY created_at DESC")
-            .bind(technician_id)
-            .fetch_all(pool)
-            .await?;
+    pub async fn get_technician_history(
+        pool: &DbPool,
+        technician_id: &str,
+    ) -> Result<serde_json::Value, AppError> {
+        let task_rows = sqlx::query_as::<_, TaskRow>(
+            "SELECT * FROM tasks WHERE assigned_to = ? ORDER BY created_at DESC",
+        )
+        .bind(technician_id)
+        .fetch_all(pool)
+        .await?;
 
         let mut tasks: Vec<TaskResponse> = Vec::new();
         for r in &task_rows {
@@ -144,7 +165,10 @@ impl OperationalMemoryService {
             }
         }
 
-        let completed_count = tasks.iter().filter(|t| t.status == "awaiting_verification" || t.status == "verified").count();
+        let completed_count = tasks
+            .iter()
+            .filter(|t| t.status == "awaiting_verification" || t.status == "verified")
+            .count();
         let verified_count = tasks.iter().filter(|t| t.status == "verified").count();
 
         Ok(json!({
@@ -163,7 +187,8 @@ impl OperationalMemoryService {
         .fetch_all(pool)
         .await?;
 
-        let verif_resps: Vec<VerificationResponse> = rework_verifs.into_iter().map(|v| v.into()).collect();
+        let verif_resps: Vec<VerificationResponse> =
+            rework_verifs.into_iter().map(|v| v.into()).collect();
         let count = verif_resps.len();
 
         Ok(json!({
@@ -172,7 +197,10 @@ impl OperationalMemoryService {
         }))
     }
 
-    pub async fn get_recurrence_info(pool: &DbPool, incident_id: &str) -> Result<RecurrenceInfo, AppError> {
+    pub async fn get_recurrence_info(
+        pool: &DbPool,
+        incident_id: &str,
+    ) -> Result<RecurrenceInfo, AppError> {
         let incident = sqlx::query_as::<_, Incident>(
             "SELECT id, raw_signal, reporter_id, location_id, asset_id, status, created_at, updated_at FROM incidents WHERE id = ?",
         )

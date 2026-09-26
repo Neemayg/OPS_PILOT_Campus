@@ -5,8 +5,9 @@ use crate::domain::decision::IncidentDecisionRow;
 use crate::domain::incident::Incident;
 use crate::domain::policy::{ActorAuthority, IncidentPolicyEvaluationRow};
 use crate::domain::task::{
-    ApproveTaskRequest, AssignTaskRequest, CreateTaskRequest, TaskApprovalResponse, TaskApprovalRow,
-    TaskNotificationResponse, TaskNotificationRow, TaskResponse, TaskRow, TaskStatus,
+    ApproveTaskRequest, AssignTaskRequest, CreateTaskRequest, TaskApprovalResponse,
+    TaskApprovalRow, TaskNotificationResponse, TaskNotificationRow, TaskResponse, TaskRow,
+    TaskStatus,
 };
 use crate::domain::understanding::IncidentUnderstandingRow;
 use crate::errors::AppError;
@@ -41,7 +42,11 @@ pub fn get_technician_roster() -> Vec<Technician> {
             name: "Sarah Jenkins".to_string(),
             role: "ELECTRICAL_TECHNICIAN".to_string(),
             team: "Electrical".to_string(),
-            skills: vec!["Electrical".to_string(), "High Voltage".to_string(), "Power".to_string()],
+            skills: vec![
+                "Electrical".to_string(),
+                "High Voltage".to_string(),
+                "Power".to_string(),
+            ],
             is_active: true,
             active_task_count: 0,
         },
@@ -50,7 +55,11 @@ pub fn get_technician_roster() -> Vec<Technician> {
             name: "Carlos Ruiz".to_string(),
             role: "PLUMBING_TECHNICIAN".to_string(),
             team: "Plumbing".to_string(),
-            skills: vec!["Plumbing".to_string(), "Pipes".to_string(), "Water".to_string()],
+            skills: vec![
+                "Plumbing".to_string(),
+                "Pipes".to_string(),
+                "Water".to_string(),
+            ],
             is_active: true,
             active_task_count: 0,
         },
@@ -153,8 +162,11 @@ impl TaskWorkflowService {
             )));
         }
 
-        let permitted_actions: Vec<String> = serde_json::from_str(&policy_eval.permitted_actions).unwrap_or_default();
-        if !permitted_actions.contains(&"CREATE_TASK".to_string()) && policy_eval.result != "REQUIRES_APPROVAL" {
+        let permitted_actions: Vec<String> =
+            serde_json::from_str(&policy_eval.permitted_actions).unwrap_or_default();
+        if !permitted_actions.contains(&"CREATE_TASK".to_string())
+            && policy_eval.result != "REQUIRES_APPROVAL"
+        {
             return Err(AppError::Forbidden(format!(
                 "ACTION_NOT_PERMITTED: Policy evaluation result '{}' does not permit CREATE_TASK",
                 policy_eval.result
@@ -172,31 +184,36 @@ impl TaskWorkflowService {
             }
             "ESCALATE" => {
                 return Err(AppError::Forbidden(
-                    "ACTION_NOT_PERMITTED: Policy requires ESCALATION before task creation".to_string(),
+                    "ACTION_NOT_PERMITTED: Policy requires ESCALATION before task creation"
+                        .to_string(),
                 ));
             }
             "CLARIFICATION_REQUIRED" => {
                 return Err(AppError::Forbidden(
-                    "ACTION_NOT_PERMITTED: Policy requires CLARIFICATION before task creation".to_string(),
+                    "ACTION_NOT_PERMITTED: Policy requires CLARIFICATION before task creation"
+                        .to_string(),
                 ));
             }
             "POLICY_CONFLICT" => {
                 return Err(AppError::UnprocessableEntity(
-                    "POLICY_CONFLICT: Unresolved policy conflict prevents task creation".to_string(),
+                    "POLICY_CONFLICT: Unresolved policy conflict prevents task creation"
+                        .to_string(),
                 ));
             }
             _ => {
                 return Err(AppError::UnprocessableEntity(
-                    "POLICY_UNAVAILABLE: Valid policy result required for task creation".to_string(),
+                    "POLICY_UNAVAILABLE: Valid policy result required for task creation"
+                        .to_string(),
                 ));
             }
         };
 
         // 7. Check if task already exists (Idempotency check)
-        let existing_task = sqlx::query_as::<_, TaskRow>("SELECT * FROM tasks WHERE incident_id = ?")
-            .bind(incident_id)
-            .fetch_optional(pool)
-            .await?;
+        let existing_task =
+            sqlx::query_as::<_, TaskRow>("SELECT * FROM tasks WHERE incident_id = ?")
+                .bind(incident_id)
+                .fetch_optional(pool)
+                .await?;
 
         if let Some(t) = existing_task {
             info!("Task already exists for incident {}: {}", incident_id, t.id);
@@ -204,7 +221,10 @@ impl TaskWorkflowService {
         }
 
         // 8. Generate task details
-        let task_id = format!("TSK-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+        let task_id = format!(
+            "TSK-{}",
+            &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
+        );
         let title = req
             .title
             .unwrap_or_else(|| format!("Operational Task for Incident {}", incident_id));
@@ -279,7 +299,9 @@ impl TaskWorkflowService {
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
 
         // Check current state
         if task.status != "pending_approval" {
@@ -309,7 +331,11 @@ impl TaskWorkflowService {
         .bind(&task.policy_evaluation_id)
         .fetch_optional(pool)
         .await?
-        .ok_or_else(|| AppError::UnprocessableEntity("POLICY_STALE: Linked policy evaluation not found".to_string()))?;
+        .ok_or_else(|| {
+            AppError::UnprocessableEntity(
+                "POLICY_STALE: Linked policy evaluation not found".to_string(),
+            )
+        })?;
 
         if policy_eval.result == "DENY" || policy_eval.result == "POLICY_CONFLICT" {
             return Err(AppError::UnprocessableEntity(format!(
@@ -318,7 +344,10 @@ impl TaskWorkflowService {
             )));
         }
 
-        let approval_id = format!("APP-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+        let approval_id = format!(
+            "APP-{}",
+            &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
+        );
         let now = Utc::now().to_rfc3339();
 
         let mut tx = pool.begin().await?;
@@ -383,7 +412,9 @@ impl TaskWorkflowService {
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
 
         if task.status == "pending_approval" {
             return Err(AppError::Conflict(
@@ -405,9 +436,14 @@ impl TaskWorkflowService {
         .bind(&task.policy_evaluation_id)
         .fetch_optional(pool)
         .await?
-        .ok_or_else(|| AppError::UnprocessableEntity("POLICY_STALE: Linked policy evaluation not found".to_string()))?;
+        .ok_or_else(|| {
+            AppError::UnprocessableEntity(
+                "POLICY_STALE: Linked policy evaluation not found".to_string(),
+            )
+        })?;
 
-        let permitted: Vec<String> = serde_json::from_str(&policy_eval.permitted_actions).unwrap_or_default();
+        let permitted: Vec<String> =
+            serde_json::from_str(&policy_eval.permitted_actions).unwrap_or_default();
         if !permitted.contains(&"ASSIGN_TASK".to_string()) && policy_eval.result != "ALLOW" {
             return Err(AppError::Forbidden(
                 "ACTION_NOT_PERMITTED: Policy evaluation does not permit ASSIGN_TASK".to_string(),
@@ -426,10 +462,12 @@ impl TaskWorkflowService {
         // Deterministic assignment selection
         let roster = get_technician_roster();
         let selected_tech = if let Some(target_id) = &req.assignee_id {
-            let tech = roster
-                .iter()
-                .find(|t| &t.id == target_id)
-                .ok_or_else(|| AppError::NotFound(format!("NO_ELIGIBLE_ASSIGNEE: Technician {} not found", target_id)))?;
+            let tech = roster.iter().find(|t| &t.id == target_id).ok_or_else(|| {
+                AppError::NotFound(format!(
+                    "NO_ELIGIBLE_ASSIGNEE: Technician {} not found",
+                    target_id
+                ))
+            })?;
 
             if !tech.is_active {
                 return Err(AppError::UnprocessableEntity(format!(
@@ -447,7 +485,11 @@ impl TaskWorkflowService {
 
             let eligible: Vec<&Technician> = roster
                 .iter()
-                .filter(|t| t.is_active && (t.team.to_uppercase() == team_target || t.role.to_uppercase() == task.required_role))
+                .filter(|t| {
+                    t.is_active
+                        && (t.team.to_uppercase() == team_target
+                            || t.role.to_uppercase() == task.required_role)
+                })
                 .collect();
 
             if eligible.is_empty() {
@@ -463,7 +505,10 @@ impl TaskWorkflowService {
             (*sorted[0]).clone()
         };
 
-        let notification_id = format!("NOTIF-{}", &uuid::Uuid::new_v4().to_string()[..8].to_uppercase());
+        let notification_id = format!(
+            "NOTIF-{}",
+            &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
+        );
         let now = Utc::now().to_rfc3339();
 
         let mut tx = pool.begin().await?;
@@ -478,7 +523,10 @@ impl TaskWorkflowService {
             .await?;
 
         // 2. Create notification record
-        let notif_msg = format!("Task {} assigned to technician {} ({})", task_id, selected_tech.name, selected_tech.id);
+        let notif_msg = format!(
+            "Task {} assigned to technician {} ({})",
+            task_id, selected_tech.name, selected_tech.id
+        );
         sqlx::query(
             r#"
             INSERT INTO task_notifications (
@@ -541,7 +589,9 @@ impl TaskWorkflowService {
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
 
         if task.status != "assigned" {
             if task.status == "in_progress" {
@@ -567,12 +617,14 @@ impl TaskWorkflowService {
 
         let mut tx = pool.begin().await?;
 
-        sqlx::query("UPDATE tasks SET status = 'in_progress', started_at = ?, updated_at = ? WHERE id = ?")
-            .bind(&now)
-            .bind(&now)
-            .bind(task_id)
-            .execute(&mut *tx)
-            .await?;
+        sqlx::query(
+            "UPDATE tasks SET status = 'in_progress', started_at = ?, updated_at = ? WHERE id = ?",
+        )
+        .bind(&now)
+        .bind(&now)
+        .bind(task_id)
+        .execute(&mut *tx)
+        .await?;
 
         log_audit_event_tx(
             &mut *tx,
@@ -603,7 +655,9 @@ impl TaskWorkflowService {
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
 
         if task.status != "in_progress" {
             if task.status == "awaiting_verification" {
@@ -652,7 +706,9 @@ impl TaskWorkflowService {
             .bind(task_id)
             .fetch_optional(pool)
             .await?
-            .ok_or_else(|| AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id)))?;
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
 
         let approval_rows = sqlx::query_as::<_, TaskApprovalRow>(
             "SELECT * FROM task_approvals WHERE task_id = ? ORDER BY created_at ASC",

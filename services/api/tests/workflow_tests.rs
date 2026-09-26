@@ -46,7 +46,9 @@ async fn send_req(
     let req = builder.body(req_body).unwrap();
     let response = app.oneshot(req).await.unwrap();
     let status = response.status();
-    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let body_bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
     let val: Value = if body_bytes.is_empty() {
         json!({})
     } else {
@@ -135,7 +137,11 @@ async fn seed_incident_with_prerequisites(
     inc_id
 }
 
-async fn create_and_approve_task(pool: &DbPool, config: &Arc<Config>, incident_id: &str) -> (String, String) {
+async fn create_and_approve_task(
+    pool: &DbPool,
+    config: &Arc<Config>,
+    incident_id: &str,
+) -> (String, String) {
     let (status, task_data) = send_req(
         pool,
         config,
@@ -171,7 +177,8 @@ async fn create_and_approve_task(pool: &DbPool, config: &Arc<Config>, incident_i
 #[tokio::test]
 async fn test_slice_f_full_e2e_workflow() {
     let (pool, config) = setup_test_db().await;
-    let incident_id = seed_incident_with_prerequisites(&pool, &config, "Water leak in HVAC room 301").await;
+    let incident_id =
+        seed_incident_with_prerequisites(&pool, &config, "Water leak in HVAC room 301").await;
 
     // Fetch Policy Evaluation
     let (status, pol_data) = send_req(
@@ -206,7 +213,10 @@ async fn test_slice_f_full_e2e_workflow() {
 
     // Verify Traceability (INVARIANT 20)
     assert_eq!(task_data["incident_id"].as_str().unwrap(), incident_id);
-    assert!(!task_data["policy_evaluation_id"].as_str().unwrap().is_empty());
+    assert!(!task_data["policy_evaluation_id"]
+        .as_str()
+        .unwrap()
+        .is_empty());
     assert!(!task_data["decision_id"].as_str().unwrap().is_empty());
     assert!(!task_data["context_id"].as_str().unwrap().is_empty());
 
@@ -275,7 +285,10 @@ async fn test_slice_f_full_e2e_workflow() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(comp_data["status"].as_str().unwrap(), "awaiting_verification");
+    assert_eq!(
+        comp_data["status"].as_str().unwrap(),
+        "awaiting_verification"
+    );
     assert!(comp_data["completed_at"].as_str().is_some());
 
     // 6. Verify Incident status is NOT closed/resolved (Slice F boundary)
@@ -313,7 +326,8 @@ async fn test_invariant_12_prerequisite_missing_cannot_create_task() {
 #[tokio::test]
 async fn test_invariant_14_unauthorized_actor_cannot_approve_task() {
     let (pool, config) = setup_test_db().await;
-    let incident_id = seed_incident_with_prerequisites(&pool, &config, "HVAC fan motor failure leak").await;
+    let incident_id =
+        seed_incident_with_prerequisites(&pool, &config, "HVAC fan motor failure leak").await;
 
     let (status, task_data) = send_req(
         &pool,
@@ -347,7 +361,8 @@ async fn test_invariant_14_unauthorized_actor_cannot_approve_task() {
 #[tokio::test]
 async fn test_invariant_15_unauthorized_actor_cannot_assign_task() {
     let (pool, config) = setup_test_db().await;
-    let incident_id = seed_incident_with_prerequisites(&pool, &config, "HVAC maintenance request leak").await;
+    let incident_id =
+        seed_incident_with_prerequisites(&pool, &config, "HVAC maintenance request leak").await;
 
     let (task_id, _) = create_and_approve_task(&pool, &config, &incident_id).await;
 
@@ -368,7 +383,8 @@ async fn test_invariant_15_unauthorized_actor_cannot_assign_task() {
 #[tokio::test]
 async fn test_invariant_16_no_skipping_lifecycle_states() {
     let (pool, config) = setup_test_db().await;
-    let incident_id = seed_incident_with_prerequisites(&pool, &config, "HVAC unit water issue").await;
+    let incident_id =
+        seed_incident_with_prerequisites(&pool, &config, "HVAC unit water issue").await;
 
     let (task_id, _) = create_and_approve_task(&pool, &config, &incident_id).await;
 
@@ -390,7 +406,8 @@ async fn test_invariant_16_no_skipping_lifecycle_states() {
 #[tokio::test]
 async fn test_invariant_18_idempotent_task_operations() {
     let (pool, config) = setup_test_db().await;
-    let incident_id = seed_incident_with_prerequisites(&pool, &config, "HVAC thermostat leak").await;
+    let incident_id =
+        seed_incident_with_prerequisites(&pool, &config, "HVAC thermostat leak").await;
 
     let (status1, t1) = send_req(
         &pool,
@@ -422,7 +439,8 @@ async fn test_invariant_18_idempotent_task_operations() {
 #[tokio::test]
 async fn test_no_eligible_assignee_validation() {
     let (pool, config) = setup_test_db().await;
-    let incident_id = seed_incident_with_prerequisites(&pool, &config, "HVAC filter check water leak").await;
+    let incident_id =
+        seed_incident_with_prerequisites(&pool, &config, "HVAC filter check water leak").await;
 
     let (task_id, _) = create_and_approve_task(&pool, &config, &incident_id).await;
 

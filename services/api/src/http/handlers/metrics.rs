@@ -1,12 +1,12 @@
-use axum::{
-    extract::{Query, State},
-    Json,
-};
 use crate::config::Config;
 use crate::db::DbPool;
 use crate::domain::metrics::OperationsMetricsResponse;
 use crate::errors::AppError;
 use crate::workflow::metrics_service::MetricsService;
+use axum::{
+    extract::{Query, State},
+    Json,
+};
 use serde::Deserialize;
 use std::sync::Arc;
 

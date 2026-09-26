@@ -58,7 +58,8 @@ pub async fn evaluate_decision(
     }
 
     let ctx = ctx_row.unwrap();
-    let ctx_val: serde_json::Value = serde_json::from_str(&ctx.structured_payload).unwrap_or_default();
+    let ctx_val: serde_json::Value =
+        serde_json::from_str(&ctx.structured_payload).unwrap_or_default();
 
     let laya_client = LayaClient::new(&config);
     let recommendation = laya_client
@@ -86,7 +87,11 @@ pub async fn evaluate_decision(
     .bind("v1.0")
     .bind(&recommendation.recommended_priority)
     .bind(&recommendation.recommended_routing)
-    .bind(if recommendation.requires_approval { 1 } else { 0 })
+    .bind(if recommendation.requires_approval {
+        1
+    } else {
+        0
+    })
     .bind(&recommendation.escalation_level)
     .bind(recommendation.confidence)
     .bind(&recommendation.reasoning)
