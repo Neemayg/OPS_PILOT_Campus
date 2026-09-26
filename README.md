@@ -1,11 +1,9 @@
 <div align="center">
-  <img src="https://via.placeholder.com/1200x300/0f172a/ffffff?text=OPSPILOT" alt="OpsPilot Banner" width="100%" />
+  <img src="UI_ASSETS/opspilot_banner.jpg" alt="OpsPilot Banner" width="100%" />
 
   <br />
   <br />
 
-  <h1>OpsPilot</h1>
-  
   <b>Operational Intelligence & Execution for the Physical World</b>
   <br />
   <br />
