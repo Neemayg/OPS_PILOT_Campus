@@ -5,9 +5,43 @@
   "properties": {
     "id": { "type": "string" },
     "task_id": { "type": "string" },
-    "evidence_type": { "type": "string", "enum": ["photo", "measurement", "signature", "log"] },
-    "uri": { "type": "string" },
-    "captured_at": { "type": "string", "format": "date-time" }
+    "incident_id": { "type": "string" },
+    "submitted_by": { "type": "string" },
+    "evidence_type": { "type": "string", "enum": ["PHOTO", "NOTE", "CHECKLIST", "DOCUMENT"] },
+    "storage_reference": { "type": "string" },
+    "mime_type": { "type": "string" },
+    "file_size": { "type": "integer" },
+    "checksum": { "type": "string" },
+    "submitted_at": { "type": "string", "format": "date-time" },
+    "metadata": { "type": "object" },
+    "status": { "type": "string", "enum": ["submitted", "analyzed", "rejected", "verified"] },
+    "analysis": {
+      "type": ["object", "null"],
+      "properties": {
+        "id": { "type": "string" },
+        "evidence_id": { "type": "string" },
+        "task_id": { "type": "string" },
+        "model_provider": { "type": "string" },
+        "model_version": { "type": "string" },
+        "observations": { "type": "array", "items": { "type": "string" } },
+        "completion_cues": { "type": "array", "items": { "type": "string" } },
+        "risk_cues": { "type": "array", "items": { "type": "string" } },
+        "contradictions": { "type": "array", "items": { "type": "string" } },
+        "confidence": { "type": "number" },
+        "created_at": { "type": "string", "format": "date-time" }
+      }
+    }
   },
-  "required": ["id", "task_id", "evidence_type", "uri", "captured_at"]
+  "required": [
+    "id",
+    "task_id",
+    "incident_id",
+    "submitted_by",
+    "evidence_type",
+    "storage_reference",
+    "mime_type",
+    "file_size",
+    "checksum",
+    "submitted_at"
+  ]
 }

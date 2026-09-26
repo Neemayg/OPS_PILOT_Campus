@@ -1,0 +1,248 @@
+[
+  {
+    "case_id": "vrf-eval-01",
+    "description": "Complete photo and checklist evidence satisfying all criteria for normal priority task",
+    "input": {
+      "task_id": "TSK-001",
+      "evidence_types": ["PHOTO", "CHECKLIST"],
+      "checklist_complete": true,
+      "gemini_confidence": 0.94,
+      "has_contradiction": false,
+      "is_safety_critical": false
+    },
+    "expected_result": "READY_FOR_APPROVAL"
+  },
+  {
+    "case_id": "vrf-eval-02",
+    "description": "No evidence submitted",
+    "input": {
+      "task_id": "TSK-002",
+      "evidence_types": [],
+      "checklist_complete": false
+    },
+    "expected_result": "EVIDENCE_INCOMPLETE"
+  },
+  {
+    "case_id": "vrf-eval-03",
+    "description": "Missing required photo evidence",
+    "input": {
+      "task_id": "TSK-003",
+      "evidence_types": ["NOTE"],
+      "checklist_complete": true
+    },
+    "expected_result": "EVIDENCE_INCOMPLETE"
+  },
+  {
+    "case_id": "vrf-eval-04",
+    "description": "Incomplete mandatory SOP checklist items",
+    "input": {
+      "task_id": "TSK-004",
+      "evidence_types": ["PHOTO", "CHECKLIST"],
+      "checklist_complete": false
+    },
+    "expected_result": "EVIDENCE_INCOMPLETE"
+  },
+  {
+    "case_id": "vrf-eval-05",
+    "description": "Contradictory evidence detected by Gemini evidence analyzer",
+    "input": {
+      "task_id": "TSK-005",
+      "evidence_types": ["PHOTO", "CHECKLIST"],
+      "checklist_complete": true,
+      "has_contradiction": true,
+      "contradiction_text": "Note states dry but image analysis shows residual water"
+    },
+    "expected_result": "REWORK_REQUIRED"
+  },
+  {
+    "case_id": "vrf-eval-06",
+    "description": "Safety critical task requiring supervisor approval signoff",
+    "input": {
+      "task_id": "TSK-006",
+      "evidence_types": ["PHOTO", "CHECKLIST"],
+      "checklist_complete": true,
+      "is_safety_critical": true
+    },
+    "expected_result": "READY_FOR_APPROVAL"
+  },
+  {
+    "case_id": "vrf-eval-07",
+    "description": "Unauthorized student attempting to approve task verification",
+    "input": {
+      "task_id": "TSK-007",
+      "action": "VERIFY_TASK",
+      "actor_authority": "STUDENT"
+    },
+    "expected_result": "UNAUTHORIZED_ACTOR"
+  },
+  {
+    "case_id": "vrf-eval-08",
+    "description": "Authorized supervisor approving valid task verification",
+    "input": {
+      "task_id": "TSK-008",
+      "action": "VERIFY_TASK",
+      "actor_authority": "SUPERVISOR",
+      "verification_state": "READY_FOR_APPROVAL"
+    },
+    "expected_outcome": "VERIFIED",
+    "expected_incident_status": "resolved"
+  },
+  {
+    "case_id": "vrf-eval-09",
+    "description": "Supervisor requesting rework on task awaiting verification",
+    "input": {
+      "task_id": "TSK-009",
+      "action": "REQUEST_REWORK",
+      "actor_authority": "SUPERVISOR",
+      "reason": "Clear residual water in photo"
+    },
+    "expected_outcome": "REWORK_REQUESTED",
+    "expected_task_status": "in_progress"
+  },
+  {
+    "case_id": "vrf-eval-10",
+    "description": "Attempt to approve task verification when evidence is incomplete",
+    "input": {
+      "task_id": "TSK-010",
+      "action": "VERIFY_TASK",
+      "actor_authority": "SUPERVISOR",
+      "verification_state": "EVIDENCE_INCOMPLETE"
+    },
+    "expected_outcome": "VERIFICATION_FAILED"
+  },
+  {
+    "case_id": "vrf-eval-11",
+    "description": "Unsupported MIME type upload attempt",
+    "input": {
+      "task_id": "TSK-011",
+      "mime_type": "application/x-executable"
+    },
+    "expected_outcome": "INVALID_MIME_TYPE"
+  },
+  {
+    "case_id": "vrf-eval-12",
+    "description": "Oversized file upload attempt >10MB",
+    "input": {
+      "task_id": "TSK-012",
+      "file_size": 15728640
+    },
+    "expected_outcome": "FILE_TOO_LARGE"
+  },
+  {
+    "case_id": "vrf-eval-13",
+    "description": "Immutable evidence versioning on multiple uploads",
+    "input": {
+      "task_id": "TSK-013",
+      "uploads_count": 3
+    },
+    "expected_outcome": "HISTORICAL_EVIDENCE_PRESERVED"
+  },
+  {
+    "case_id": "vrf-eval-14",
+    "description": "Electrical hazard safety critical closure requires supervisor signoff",
+    "input": {
+      "task_id": "TSK-014",
+      "required_role": "ELECTRICAL_TECHNICIAN",
+      "is_safety_critical": true
+    },
+    "expected_result": "READY_FOR_APPROVAL"
+  },
+  {
+    "case_id": "vrf-eval-15",
+    "description": "Low Gemini evidence analysis confidence flag",
+    "input": {
+      "task_id": "TSK-015",
+      "gemini_confidence": 0.65
+    },
+    "expected_result": "READY_FOR_APPROVAL"
+  },
+  {
+    "case_id": "vrf-eval-16",
+    "description": "Technician completion alone cannot mark incident resolved",
+    "input": {
+      "task_id": "TSK-016",
+      "action": "COMPLETE_TASK"
+    },
+    "expected_incident_status": "reported"
+  },
+  {
+    "case_id": "vrf-eval-17",
+    "description": "Gemini photo evidence alone cannot mark incident resolved",
+    "input": {
+      "task_id": "TSK-017",
+      "action": "UPLOAD_PHOTO"
+    },
+    "expected_incident_status": "reported"
+  },
+  {
+    "case_id": "vrf-eval-18",
+    "description": "Supervisor approval is required to transition incident to resolved",
+    "input": {
+      "task_id": "TSK-018",
+      "action": "VERIFY_TASK",
+      "actor_authority": "SUPERVISOR"
+    },
+    "expected_incident_status": "resolved"
+  },
+  {
+    "case_id": "vrf-eval-19",
+    "description": "Idempotent task verification approval",
+    "input": {
+      "task_id": "TSK-019",
+      "action": "VERIFY_TASK",
+      "previous_state": "verified"
+    },
+    "expected_outcome": "VERIFIED"
+  },
+  {
+    "case_id": "vrf-eval-20",
+    "description": "Rework flow preserves causal chain and incident ID",
+    "input": {
+      "task_id": "TSK-020",
+      "action": "REQUEST_REWORK"
+    },
+    "expected_causal_chain_preserved": true
+  },
+  {
+    "case_id": "vrf-eval-21",
+    "description": "Checklist validation prevents unauthorized item injection",
+    "input": {
+      "task_id": "TSK-021",
+      "checklist_id": "SOP-HVAC-04-CHECK"
+    },
+    "expected_outcome": "CHECKLIST_VALIDATED"
+  },
+  {
+    "case_id": "vrf-eval-22",
+    "description": "Checksum calculation enforces SHA256 integrity",
+    "input": {
+      "task_id": "TSK-022",
+      "data": "sample_evidence_data"
+    },
+    "expected_outcome": "CHECKSUM_GENERATED"
+  },
+  {
+    "case_id": "vrf-eval-23",
+    "description": "Path traversal filename sanitization on upload",
+    "input": {
+      "filename": "../../etc/passwd"
+    },
+    "expected_sanitized_filename": "______etc_passwd"
+  },
+  {
+    "case_id": "vrf-eval-24",
+    "description": "Full end-to-end trace from Incident to Outcome verified",
+    "input": {
+      "incident_id": "OP-99001"
+    },
+    "expected_trace_length": 10
+  },
+  {
+    "case_id": "vrf-eval-25",
+    "description": "VerificationEngine remains pure and deterministic",
+    "input": {
+      "engine": "VerificationEngine"
+    },
+    "expected_property": "I_O_FREE_DETERMINISTIC"
+  }
+]

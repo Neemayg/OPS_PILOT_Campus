@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpsPilot Operations Metrics Contract",
+  "type": "object",
+  "properties": {
+    "period": { "type": "string" },
+    "scope": { "type": "object" },
+    "mtta": { "$ref": "#/$defs/metric_value" },
+    "mttr": { "$ref": "#/$defs/metric_value" },
+    "sla_compliance": { "$ref": "#/$defs/metric_value" },
+    "backlog": { "$ref": "#/$defs/metric_value" },
+    "repeat_incident_rate": { "$ref": "#/$defs/metric_value" },
+    "first_time_right_rate": { "$ref": "#/$defs/metric_value" },
+    "verified_closure_rate": { "$ref": "#/$defs/metric_value" }
+  },
+  "required": [
+    "period",
+    "scope",
+    "mtta",
+    "mttr",
+    "sla_compliance",
+    "backlog",
+    "repeat_incident_rate",
+    "first_time_right_rate",
+    "verified_closure_rate"
+  ],
+  "$defs": {
+    "metric_value": {
+      "type": "object",
+      "properties": {
+        "metric": { "type": "string" },
+        "name": { "type": "string" },
+        "value": { "type": ["number", "null"] },
+        "unit": { "type": "string" },
+        "availability": { "type": "string" },
+        "missing_inputs": { "type": "array", "items": { "type": "string" } },
+        "sample_size": { "type": "integer" }
+      },
+      "required": ["metric", "name", "unit", "availability", "missing_inputs", "sample_size"]
+    }
+  }
+}

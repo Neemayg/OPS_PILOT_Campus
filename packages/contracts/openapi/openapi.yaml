@@ -187,6 +187,147 @@ paths:
         '404':
           description: No operational decision found for incident ID
 
+  /api/v1/incidents/{id}/policy-evaluation:
+    post:
+      summary: Evaluate Deterministic Policy Engine (Slice E)
+      description: Evaluates deterministic governance policy rules over AI recommendations, operational context, and actor authority.
+      operationId: evaluatePolicy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^OP-[0-9]{4,12}$'
+      responses:
+        '200':
+          description: Deterministic policy evaluation response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyEvaluationResponse'
+        '422':
+          description: Prerequisite missing (Gemini understanding, Context, or Laya decision missing)
+        '404':
+          description: Incident not found
+    get:
+      summary: Retrieve Latest Policy Evaluation
+      description: Fetches the latest stored policy evaluation record for the specified incident.
+      operationId: getLatestPolicyEvaluation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^OP-[0-9]{4,12}$'
+      responses:
+        '200':
+          description: Stored policy evaluation record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyEvaluationResponse'
+        '404':
+          description: No policy evaluation found for incident ID
+
+  /api/v1/incidents/{id}/replay:
+    get:
+      summary: Reconstruct Operational Incident Lifecycle Timeline (Audit Replay)
+      description: Reconstructs the complete lifecycle timeline of an incident from deterministic audit events.
+      operationId: getIncidentReplay
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Complete audit replay response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentReplayResponse'
+        '404':
+          description: Incident not found
+
+  /api/v1/incidents/{id}/outcome:
+    get:
+      summary: Fetch Verified Incident Outcome
+      description: Fetches the canonical verified outcome record for an incident.
+      operationId: getIncidentOutcome
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Verified outcome record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutcomeResponse'
+        '404':
+          description: Outcome not found (task unverified or incomplete)
+
+  /api/v1/tasks/{id}/outcome:
+    get:
+      summary: Fetch Task Verification Outcome
+      description: Fetches the canonical outcome recorded for a verified task.
+      operationId: getTaskOutcome
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Verified task outcome record
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutcomeResponse'
+        '404':
+          description: Outcome not found
+
+  /api/v1/metrics/operations:
+    get:
+      summary: Query Operational Metrics Foundation
+      description: Returns calculated operational metrics (MTTA, MTTR, SLA compliance, backlog, repeat rate, first-time-right, verified closure rate).
+      operationId: getOperationsMetrics
+      parameters:
+        - name: from_date
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: to_date
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: location_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: asset_id
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Operations metrics response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationsMetricsResponse'
+
 components:
   schemas:
     HealthResponse:
@@ -420,3 +561,232 @@ components:
         created_at:
           type: string
           format: date-time
+
+    PolicyEvaluationResponse:
+      type: object
+      required:
+        - id
+        - incident_id
+        - decision_id
+        - context_id
+        - policy_version
+        - result
+        - permitted_actions
+        - blocked_actions
+        - required_authority
+        - matched_rules
+        - rule_trace
+        - created_at
+      properties:
+        id:
+          type: string
+        incident_id:
+          type: string
+        decision_id:
+          type: string
+        context_id:
+          type: string
+        policy_version:
+          type: string
+          example: "POL-CAMPUSOPS-v1.0"
+        result:
+          type: string
+          enum: ["ALLOW", "REQUIRES_APPROVAL", "DENY", "ESCALATE", "CLARIFICATION_REQUIRED", "POLICY_CONFLICT", "POLICY_UNAVAILABLE"]
+        permitted_actions:
+          type: array
+          items:
+            type: string
+        blocked_actions:
+          type: array
+          items:
+            type: string
+        required_authority:
+          type: string
+        matched_rules:
+          type: array
+          items:
+            type: string
+        rule_trace:
+          type: array
+          items:
+            type: object
+        conflict_details:
+          type: object
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    TaskResponse:
+      type: object
+      required:
+        - id
+        - incident_id
+        - policy_evaluation_id
+        - decision_id
+        - context_id
+        - title
+        - description
+        - required_role
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          example: "TSK-A1B2C3D4"
+        incident_id:
+          type: string
+          example: "OP-123456"
+        policy_evaluation_id:
+          type: string
+          example: "pol-eval-98765432"
+        decision_id:
+          type: string
+          example: "dec-12345678"
+        context_id:
+          type: string
+          example: "ctx-12345678"
+        title:
+          type: string
+          example: "Operational Task for Incident OP-123456"
+        description:
+          type: string
+          example: "Summary: HVAC Water Leakage. Routing: HVAC. Priority: HIGH"
+        assigned_to:
+          type: string
+          nullable: true
+          example: "tech-hvac-01"
+        assigned_by:
+          type: string
+          nullable: true
+          example: "supervisor-01"
+        required_role:
+          type: string
+          example: "HVAC_TECHNICIAN"
+        status:
+          type: string
+          enum: ["pending_approval", "open", "assigned", "in_progress", "awaiting_verification"]
+          example: "open"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        approvals:
+          type: array
+          items:
+            type: object
+        notifications:
+          type: array
+          items:
+            type: object
+
+    EvidenceResponse:
+      type: object
+      required:
+        - id
+        - task_id
+        - incident_id
+        - submitted_by
+        - evidence_type
+        - storage_reference
+        - mime_type
+        - file_size
+        - checksum
+        - submitted_at
+      properties:
+        id:
+          type: string
+          example: "EV-A1B2C3D4"
+        task_id:
+          type: string
+          example: "TSK-A1B2C3D4"
+        incident_id:
+          type: string
+          example: "OP-123456"
+        submitted_by:
+          type: string
+          example: "tech-hvac-01"
+        evidence_type:
+          type: string
+          enum: ["PHOTO", "NOTE", "CHECKLIST", "DOCUMENT"]
+        storage_reference:
+          type: string
+        mime_type:
+          type: string
+        file_size:
+          type: integer
+        checksum:
+          type: string
+        submitted_at:
+          type: string
+          format: date-time
+        metadata:
+          type: object
+        status:
+          type: string
+
+    VerificationResponse:
+      type: object
+      required:
+        - id
+        - task_id
+        - incident_id
+        - verifier_id
+        - verifier_role
+        - result
+        - verification_rule_version
+        - rule_trace
+        - evidence_ids
+        - checklist_status
+        - created_at
+      properties:
+        id:
+          type: string
+          example: "VRF-A1B2C3D4"
+        task_id:
+          type: string
+          example: "TSK-A1B2C3D4"
+        incident_id:
+          type: string
+          example: "OP-123456"
+        verifier_id:
+          type: string
+          example: "supervisor-01"
+        verifier_role:
+          type: string
+          example: "SUPERVISOR"
+        result:
+          type: string
+          enum: ["EVIDENCE_INCOMPLETE", "READY_FOR_APPROVAL", "VERIFIED", "REJECTED", "REWORK_REQUIRED", "VERIFICATION_UNAVAILABLE"]
+        verification_rule_version:
+          type: string
+          example: "VRF-CAMPUSOPS-v1.0"
+        rule_trace:
+          type: array
+          items:
+            type: object
+        evidence_ids:
+          type: array
+          items:
+            type: string
+        checklist_status:
+          type: object
+        comments:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+

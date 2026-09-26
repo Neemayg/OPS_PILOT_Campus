@@ -1,0 +1,106 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PolicyEvaluationResponse",
+  "type": "object",
+  "required": [
+    "id",
+    "incident_id",
+    "decision_id",
+    "context_id",
+    "policy_version",
+    "result",
+    "permitted_actions",
+    "blocked_actions",
+    "required_authority",
+    "matched_rules",
+    "rule_trace",
+    "created_at"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "example": "pol-eval-7f89103a"
+    },
+    "incident_id": {
+      "type": "string",
+      "example": "OP-849204"
+    },
+    "decision_id": {
+      "type": "string",
+      "example": "dec-7f89103a"
+    },
+    "context_id": {
+      "type": "string",
+      "example": "ctx-7f89103a"
+    },
+    "policy_version": {
+      "type": "string",
+      "example": "POL-CAMPUSOPS-v1.0"
+    },
+    "result": {
+      "type": "string",
+      "enum": [
+        "ALLOW",
+        "REQUIRES_APPROVAL",
+        "DENY",
+        "ESCALATE",
+        "CLARIFICATION_REQUIRED",
+        "POLICY_CONFLICT",
+        "POLICY_UNAVAILABLE"
+      ]
+    },
+    "permitted_actions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "blocked_actions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "required_authority": {
+      "type": "string",
+      "example": "SUPERVISOR"
+    },
+    "matched_rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "rule_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "rule_id",
+          "description",
+          "condition",
+          "observed",
+          "matched",
+          "effect",
+          "required_authority"
+        ],
+        "properties": {
+          "rule_id": { "type": "string" },
+          "description": { "type": "string" },
+          "condition": { "type": "string" },
+          "observed": { "type": "string" },
+          "matched": { "type": "boolean" },
+          "effect": { "type": "string" },
+          "required_authority": { "type": "string" }
+        }
+      }
+    },
+    "conflict_details": {
+      "type": ["object", "null"]
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

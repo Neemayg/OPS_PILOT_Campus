@@ -1,0 +1,240 @@
+[
+  {
+    "case_id": "wf-eval-01",
+    "description": "Standard HVAC task creation allowed by policy",
+    "input": {
+      "incident_id": "OP-88001",
+      "action": "CREATE_TASK",
+      "actor_authority": "SUPERVISOR",
+      "policy_result": "ALLOW"
+    },
+    "expected_outcome": "TASK_CREATED",
+    "expected_status": "open"
+  },
+  {
+    "case_id": "wf-eval-02",
+    "description": "Task creation requiring supervisor approval",
+    "input": {
+      "incident_id": "OP-88002",
+      "action": "CREATE_TASK",
+      "actor_authority": "SUPERVISOR",
+      "policy_result": "REQUIRES_APPROVAL"
+    },
+    "expected_outcome": "TASK_CREATED",
+    "expected_status": "pending_approval"
+  },
+  {
+    "case_id": "wf-eval-03",
+    "description": "Task creation explicitly denied by policy",
+    "input": {
+      "incident_id": "OP-88003",
+      "action": "CREATE_TASK",
+      "actor_authority": "SUPERVISOR",
+      "policy_result": "DENY"
+    },
+    "expected_outcome": "ACTION_NOT_PERMITTED",
+    "expected_status": "none"
+  },
+  {
+    "case_id": "wf-eval-04",
+    "description": "Task creation blocked due to required escalation",
+    "input": {
+      "incident_id": "OP-88004",
+      "action": "CREATE_TASK",
+      "actor_authority": "SUPERVISOR",
+      "policy_result": "ESCALATE"
+    },
+    "expected_outcome": "ACTION_NOT_PERMITTED",
+    "expected_status": "none"
+  },
+  {
+    "case_id": "wf-eval-05",
+    "description": "Task creation blocked due to missing understanding prerequisite",
+    "input": {
+      "incident_id": "OP-88005",
+      "action": "CREATE_TASK",
+      "actor_authority": "SUPERVISOR",
+      "missing_prerequisite": "understanding"
+    },
+    "expected_outcome": "PREREQUISITE_MISSING",
+    "expected_status": "none"
+  },
+  {
+    "case_id": "wf-eval-06",
+    "description": "Task creation blocked due to missing context prerequisite",
+    "input": {
+      "incident_id": "OP-88006",
+      "action": "CREATE_TASK",
+      "actor_authority": "SUPERVISOR",
+      "missing_prerequisite": "context"
+    },
+    "expected_outcome": "PREREQUISITE_MISSING",
+    "expected_status": "none"
+  },
+  {
+    "case_id": "wf-eval-07",
+    "description": "Task creation blocked due to missing decision prerequisite",
+    "input": {
+      "incident_id": "OP-88007",
+      "action": "CREATE_TASK",
+      "actor_authority": "SUPERVISOR",
+      "missing_prerequisite": "decision"
+    },
+    "expected_outcome": "PREREQUISITE_MISSING",
+    "expected_status": "none"
+  },
+  {
+    "case_id": "wf-eval-08",
+    "description": "Task creation blocked due to low confidence policy denial",
+    "input": {
+      "incident_id": "OP-88008",
+      "action": "CREATE_TASK",
+      "actor_authority": "SUPERVISOR",
+      "policy_result": "DENY",
+      "reason": "Low AI confidence"
+    },
+    "expected_outcome": "ACTION_NOT_PERMITTED",
+    "expected_status": "none"
+  },
+  {
+    "case_id": "wf-eval-09",
+    "description": "Unauthorized student attempting to approve task",
+    "input": {
+      "task_id": "TSK-001",
+      "action": "APPROVE_TASK",
+      "actor_authority": "STUDENT",
+      "task_status": "pending_approval"
+    },
+    "expected_outcome": "UNAUTHORIZED_ACTOR",
+    "expected_status": "pending_approval"
+  },
+  {
+    "case_id": "wf-eval-10",
+    "description": "Authorized supervisor approving task",
+    "input": {
+      "task_id": "TSK-002",
+      "action": "APPROVE_TASK",
+      "actor_authority": "SUPERVISOR",
+      "task_status": "pending_approval"
+    },
+    "expected_outcome": "TASK_APPROVED",
+    "expected_status": "open"
+  },
+  {
+    "case_id": "wf-eval-11",
+    "description": "Deterministic technician assignment for HVAC task",
+    "input": {
+      "task_id": "TSK-003",
+      "action": "ASSIGN_TASK",
+      "required_role": "HVAC_TECHNICIAN",
+      "actor_authority": "SUPERVISOR"
+    },
+    "expected_outcome": "TASK_ASSIGNED",
+    "expected_assignee": "tech-hvac-01",
+    "expected_status": "assigned"
+  },
+  {
+    "case_id": "wf-eval-12",
+    "description": "Assignment rejected when targeting inactive technician",
+    "input": {
+      "task_id": "TSK-004",
+      "action": "ASSIGN_TASK",
+      "target_assignee": "tech-inactive-01",
+      "actor_authority": "SUPERVISOR"
+    },
+    "expected_outcome": "NO_ELIGIBLE_ASSIGNEE",
+    "expected_status": "open"
+  },
+  {
+    "case_id": "wf-eval-13",
+    "description": "Assignment rejected when no eligible technician exists",
+    "input": {
+      "task_id": "TSK-005",
+      "action": "ASSIGN_TASK",
+      "required_role": "NUCLEAR_TECHNICIAN",
+      "actor_authority": "SUPERVISOR"
+    },
+    "expected_outcome": "NO_ELIGIBLE_ASSIGNEE",
+    "expected_status": "open"
+  },
+  {
+    "case_id": "wf-eval-14",
+    "description": "Unauthorized student attempting to assign task",
+    "input": {
+      "task_id": "TSK-006",
+      "action": "ASSIGN_TASK",
+      "actor_authority": "STUDENT"
+    },
+    "expected_outcome": "UNAUTHORIZED_ACTOR",
+    "expected_status": "open"
+  },
+  {
+    "case_id": "wf-eval-15",
+    "description": "Idempotent task creation for duplicate request",
+    "input": {
+      "incident_id": "OP-88001",
+      "action": "CREATE_TASK",
+      "actor_authority": "SUPERVISOR"
+    },
+    "expected_outcome": "TASK_EXISTS_RETURNED",
+    "expected_status": "open"
+  },
+  {
+    "case_id": "wf-eval-16",
+    "description": "Invalid transition: completing task directly from open state",
+    "input": {
+      "task_id": "TSK-007",
+      "action": "COMPLETE_TASK",
+      "current_status": "open"
+    },
+    "expected_outcome": "INVALID_TASK_STATE",
+    "expected_status": "open"
+  },
+  {
+    "case_id": "wf-eval-17",
+    "description": "Valid task start transition assigned to in_progress",
+    "input": {
+      "task_id": "TSK-008",
+      "action": "START_TASK",
+      "assigned_to": "tech-hvac-01",
+      "current_status": "assigned"
+    },
+    "expected_outcome": "TASK_STARTED",
+    "expected_status": "in_progress"
+  },
+  {
+    "case_id": "wf-eval-18",
+    "description": "Valid task completion transition in_progress to awaiting_verification",
+    "input": {
+      "task_id": "TSK-008",
+      "action": "COMPLETE_TASK",
+      "assigned_to": "tech-hvac-01",
+      "current_status": "in_progress"
+    },
+    "expected_outcome": "TASK_COMPLETED",
+    "expected_status": "awaiting_verification"
+  },
+  {
+    "case_id": "wf-eval-19",
+    "description": "Task completion does NOT mark incident as resolved",
+    "input": {
+      "task_id": "TSK-008",
+      "incident_id": "OP-88001",
+      "action": "COMPLETE_TASK"
+    },
+    "expected_outcome": "TASK_AWAITING_VERIFICATION",
+    "expected_incident_status": "reported"
+  },
+  {
+    "case_id": "wf-eval-20",
+    "description": "Task traceability chain preserves policy, decision, context, and incident IDs",
+    "input": {
+      "task_id": "TSK-008"
+    },
+    "expected_outcome": "TRACEABILITY_VERIFIED",
+    "has_policy_id": true,
+    "has_decision_id": true,
+    "has_context_id": true,
+    "has_incident_id": true
+  }
+]

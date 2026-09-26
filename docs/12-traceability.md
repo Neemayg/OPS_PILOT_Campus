@@ -1,6 +1,6 @@
 # OpsPilot — Requirements Traceability Matrix
 
-## Slice A, B, C & D Traceability Matrix (Rust Core Backend)
+## Slice A, B, C, D, E, F, G & H Traceability Matrix (Rust Core Backend)
 
 | Requirement | API Endpoint | Domain Service / Module | Database Model / Component | Automated Test | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -20,10 +20,29 @@
 | **REQ-CTX-04**: Persisted Context Bundle Storage | `POST /api/v1/incidents/{id}/context` | `http/handlers/context.rs` | `incident_contexts` table | `test_slice_a_b_c_d_full_flow` | **VERIFIED** |
 | **REQ-CTX-05**: Atomic Context Assembly Audit Trail | `POST /api/v1/incidents/{id}/context` | `audit/mod.rs` | `audit_events` table (`CONTEXT_ASSEMBLED`) | `test_slice_a_b_c_d_full_flow` | **VERIFIED** |
 | **REQ-DEC-01**: Laya Decision Input State Builder | N/A | `http/handlers/decision.rs` | `LayaClient` / `services/laya` | `test_slice_a_b_c_d_full_flow` | **VERIFIED** |
-| **REQ-DEC-02**: Typed Operational Decision Primitives (score, choice, noul) | `POST /api/v1/incidents/{id}/decision` | `ai/laya.rs` | `RecommendationPayload` | `test_slice_a_b_c_d_full_flow` | **VERIFIED** |
+| **REQ-DEC-02**: Typed Operational Decision Primitives | `POST /api/v1/incidents/{id}/decision` | `ai/laya.rs` | `RecommendationPayload` | `test_slice_a_b_c_d_full_flow` | **VERIFIED** |
 | **REQ-DEC-03**: Persisted Decision Recommendation Storage | `POST /api/v1/incidents/{id}/decision` | `http/handlers/decision.rs` | `incident_decisions` table | `test_slice_a_b_c_d_full_flow` | **VERIFIED** |
 | **REQ-DEC-04**: Prerequisite Enforcement & Missing Context Check | `POST /api/v1/incidents/{id}/decision` | `http/handlers/decision.rs` | Prerequisite Validation (422 Error) | `test_slice_a_b_c_d_full_flow` | **VERIFIED** |
 | **REQ-DEC-05**: Atomic Decision Generation Audit Trail | `POST /api/v1/incidents/{id}/decision` | `audit/mod.rs` | `audit_events` table (`DECISION_GENERATED`) | `test_slice_a_b_c_d_full_flow` | **VERIFIED** |
+| **REQ-POL-01**: Pure Deterministic Policy Evaluator | N/A | `policy/evaluator.rs` | `PolicyEvaluator` | `policy_tests.rs` | **VERIFIED** |
+| **REQ-POL-02**: Precedence Hierarchy & Conflict Resolution | N/A | `policy/evaluator.rs` | Precedence Tiers 1-7 | `policy_tests.rs` | **VERIFIED** |
+| **REQ-POL-03**: Machine-Readable Rule Trace Generation | `POST /api/v1/incidents/{id}/policy-evaluation` | `domain/policy.rs` | `RuleTraceItem` | `test_slice_e_http_endpoints_and_prerequisites` | **VERIFIED** |
+| **REQ-POL-04**: Persisted Policy Evaluation Storage | `POST /api/v1/incidents/{id}/policy-evaluation` | `http/handlers/policy.rs` | `incident_policy_evaluations` table | `test_slice_e_http_endpoints_and_prerequisites` | **VERIFIED** |
+| **REQ-POL-05**: Atomic Policy Audit Trail | `POST /api/v1/incidents/{id}/policy-evaluation` | `audit/mod.rs` | `audit_events` table (`POLICY_EVALUATED`) | `test_slice_e_http_endpoints_and_prerequisites` | **VERIFIED** |
+| **REQ-WRK-01**: Policy-Gated Task Creation | `POST /api/v1/incidents/{id}/task` | `workflow/task_service.rs` | `tasks` table | `test_slice_f_full_e2e_workflow` | **VERIFIED** |
+| **REQ-WRK-02**: Human Approval Workflow | `POST /api/v1/tasks/{id}/approve` | `workflow/task_service.rs` | `task_approvals` table | `test_invariant_14_unauthorized_actor_cannot_approve_task` | **VERIFIED** |
+| **REQ-WRK-03**: Deterministic Technician Assignment | `POST /api/v1/tasks/{id}/assign` | `workflow/task_service.rs` | `task_notifications` table | `test_no_eligible_assignee_validation` | **VERIFIED** |
+| **REQ-WRK-04**: Task Lifecycle Execution (Start/Complete) | `POST /api/v1/tasks/{id}/start`, `/complete` | `workflow/task_service.rs` | `tasks` table (`status`) | `test_invariant_16_no_skipping_lifecycle_states` | **VERIFIED** |
+| **REQ-WRK-05**: Full Traceability & Atomic Audit Logging | `GET /api/v1/tasks/{id}` | `audit/mod.rs` | `audit_events` (`TASK_CREATED`, `ASSIGNED`, etc.) | `test_slice_f_full_e2e_workflow` | **VERIFIED** |
+| **REQ-EV-01**: Immutable Evidence Submission & File Storage | `POST /api/v1/tasks/{id}/evidence` | `storage/local.rs` | `evidence` table | `test_slice_g_full_verification_and_resolution_flow` | **VERIFIED** |
+| **REQ-EV-02**: Gemini Multimodal Evidence Analysis | `POST /api/v1/tasks/{id}/evidence` | `ai/gemini_evidence.rs` | `evidence_analyses` table | `test_slice_g_full_verification_and_resolution_flow` | **VERIFIED** |
+| **REQ-EV-03**: Deterministic Verification Engine Evaluation | `POST /api/v1/tasks/{id}/verification` | `verification/engine.rs` | `verifications` table | `test_contradictory_evidence_rework_flow` | **VERIFIED** |
+| **REQ-EV-04**: Rework Request Path | `POST /api/v1/tasks/{id}/rework` | `workflow/verification_service.rs` | `verifications` table | `test_contradictory_evidence_rework_flow` | **VERIFIED** |
+| **REQ-EV-05**: Incident Resolution Gate (Supervisor Signoff) | `POST /api/v1/tasks/{id}/verify` | `workflow/verification_service.rs` | `incidents` table (`status = resolved`) | `test_slice_g_full_verification_and_resolution_flow` | **VERIFIED** |
+| **REQ-MEM-01**: Canonical Verified Outcome Persistence | `POST /api/v1/tasks/{id}/verify` | `workflow/outcome_service.rs` | `outcomes` table (`OUTCOME_RECORDED`) | `test_invariants_21_to_30_and_slice_h_e2e_flow` | **VERIFIED** |
+| **REQ-MEM-02**: Deterministic Audit Replay Engine | `GET /api/v1/incidents/{id}/replay` | `workflow/replay_service.rs` | `audit_events` table (Read-only timeline) | `test_invariants_21_to_30_and_slice_h_e2e_flow` | **VERIFIED** |
+| **REQ-MEM-03**: Operational Memory Views (Asset/Location) | `GET /api/v1/memory/asset/{id}`, `/location/{id}` | `workflow/memory_service.rs` | `incidents`, `tasks`, `verifications`, `outcomes` | `test_invariants_21_to_30_and_slice_h_e2e_flow` | **VERIFIED** |
+| **REQ-MEM-04**: Operational Metrics Foundation | `GET /api/v1/metrics/operations` | `workflow/metrics_service.rs` | Timestamps & Outcome history (MTTR, FTR, etc.) | `test_invariants_21_to_30_and_slice_h_e2e_flow` | **VERIFIED** |
 
 ---
 

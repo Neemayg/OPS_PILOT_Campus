@@ -1,0 +1,256 @@
+[
+  {
+    "id": "EVAL-MEM-001",
+    "name": "Successful Resolution Outcome Creation",
+    "description": "Task verification succeeds and Outcome record is atomically created.",
+    "input": {
+      "incident_id": "OP-1001",
+      "task_id": "TSK-1001",
+      "verification_result": "VERIFIED"
+    },
+    "expected_outcome": {
+      "outcome_created": true,
+      "verification_status": "VERIFIED",
+      "resolution_type": "SUPERVISOR_VERIFIED",
+      "rework_count": 0
+    }
+  },
+  {
+    "id": "EVAL-MEM-002",
+    "name": "Unverified Task Outcome Prevention",
+    "description": "Outcome MUST NOT be created if task verification is incomplete.",
+    "input": {
+      "incident_id": "OP-1002",
+      "task_id": "TSK-1002",
+      "verification_result": "EVIDENCE_INCOMPLETE"
+    },
+    "expected_outcome": {
+      "outcome_created": false,
+      "error": "OUTCOME_NOT_FOUND"
+    }
+  },
+  {
+    "id": "EVAL-MEM-003",
+    "name": "Duplicate Outcome Idempotency",
+    "description": "Repeated outcome creation requests for same verified task return existing outcome.",
+    "input": {
+      "task_id": "TSK-1001"
+    },
+    "expected_outcome": {
+      "outcome_count": 1,
+      "idempotent": true
+    }
+  },
+  {
+    "id": "EVAL-MEM-004",
+    "name": "Rework Count Tracking",
+    "description": "Rework loops prior to verification correctly increment rework_count.",
+    "input": {
+      "task_id": "TSK-1003",
+      "rework_attempts": 2
+    },
+    "expected_outcome": {
+      "rework_count": 2,
+      "first_time_right": false
+    }
+  },
+  {
+    "id": "EVAL-MEM-005",
+    "name": "Audit Replay Chronology",
+    "description": "Audit replay returns events in exact chronological timestamp order.",
+    "input": {
+      "incident_id": "OP-1001"
+    },
+    "expected_outcome": {
+      "chronological": true,
+      "event_count_gte": 10,
+      "fabrication_detected": false
+    }
+  },
+  {
+    "id": "EVAL-MEM-006",
+    "name": "Audit Replay Immutability",
+    "description": "Audit replay is strictly read-only and does not mutate audit events.",
+    "input": {
+      "incident_id": "OP-1001"
+    },
+    "expected_outcome": {
+      "read_only": true,
+      "db_modified": false
+    }
+  },
+  {
+    "id": "EVAL-MEM-007",
+    "name": "Traceability Graph Completeness",
+    "description": "Audit replay returns full chain: Incident -> Understanding -> Context -> Decision -> Policy -> Task -> Evidence -> Verification -> Outcome.",
+    "input": {
+      "incident_id": "OP-1001"
+    },
+    "expected_outcome": {
+      "traceability_complete": true,
+      "outcome_id_present": true
+    }
+  },
+  {
+    "id": "EVAL-MEM-008",
+    "name": "Asset History Aggregation",
+    "description": "Asset operational memory returns linked incidents, tasks, verifications, outcomes for asset.",
+    "input": {
+      "asset_id": "AST-HVAC-204"
+    },
+    "expected_outcome": {
+      "asset_id": "AST-HVAC-204",
+      "total_incidents": 1,
+      "total_reworks": 1
+    }
+  },
+  {
+    "id": "EVAL-MEM-009",
+    "name": "Location History Aggregation",
+    "description": "Location operational memory returns linked events for location.",
+    "input": {
+      "location_id": "LOC-ROOM-204"
+    },
+    "expected_outcome": {
+      "location_id": "LOC-ROOM-204",
+      "total_incidents": 1
+    }
+  },
+  {
+    "id": "EVAL-MEM-010",
+    "name": "Historical Recurrence Detection",
+    "description": "Identifies repeat incident linkage on same asset/location without LLM hallucination.",
+    "input": {
+      "incident_id": "OP-1004",
+      "asset_id": "AST-HVAC-204"
+    },
+    "expected_outcome": {
+      "is_repeat": true,
+      "recurrence_type": "asset",
+      "repeat_count": 1
+    }
+  },
+  {
+    "id": "EVAL-MEM-011",
+    "name": "MTTA Metric Calculation",
+    "description": "Mean Time to Acknowledge calculated from report to earliest acknowledgement audit event.",
+    "input": {
+      "metric": "mtta"
+    },
+    "expected_outcome": {
+      "availability": "available",
+      "unit": "seconds"
+    }
+  },
+  {
+    "id": "EVAL-MEM-012",
+    "name": "MTTR Metric Calculation",
+    "description": "Mean Time to Resolve calculated from report to outcome resolution timestamp.",
+    "input": {
+      "metric": "mttr"
+    },
+    "expected_outcome": {
+      "availability": "available",
+      "unit": "seconds"
+    }
+  },
+  {
+    "id": "EVAL-MEM-013",
+    "name": "Missing SLA Target Handling",
+    "description": "When SLA target is not specified, SLA compliance returns explicit insufficient_data.",
+    "input": {
+      "metric": "sla_compliance"
+    },
+    "expected_outcome": {
+      "value": null,
+      "availability": "insufficient_data",
+      "missing_inputs": ["sla_target"]
+    }
+  },
+  {
+    "id": "EVAL-MEM-014",
+    "name": "Active Operational Backlog",
+    "description": "Backlog counts open non-resolved incidents accurately.",
+    "input": {
+      "metric": "backlog"
+    },
+    "expected_outcome": {
+      "unit": "incidents",
+      "availability": "available"
+    }
+  },
+  {
+    "id": "EVAL-MEM-015",
+    "name": "First-Time-Right Resolution Rate",
+    "description": "Calculates proportion of outcomes with zero rework attempts.",
+    "input": {
+      "metric": "first_time_right_rate"
+    },
+    "expected_outcome": {
+      "unit": "ratio",
+      "availability": "available"
+    }
+  },
+  {
+    "id": "EVAL-MEM-016",
+    "name": "Verified Closure Rate",
+    "description": "Calculates verified outcomes ratio over total closed incidents.",
+    "input": {
+      "metric": "verified_closure_rate"
+    },
+    "expected_outcome": {
+      "value": 1.0,
+      "availability": "available"
+    }
+  },
+  {
+    "id": "EVAL-MEM-017",
+    "name": "Metric Calculation Non-Mutation",
+    "description": "Querying metrics foundation does not mutate any operational state.",
+    "input": {
+      "action": "query_metrics"
+    },
+    "expected_outcome": {
+      "mutations_logged": 0,
+      "state_changed": false
+    }
+  },
+  {
+    "id": "EVAL-MEM-018",
+    "name": "Non-Fabrication of Missing History",
+    "description": "Missing audit events in damaged/partial incidents are exposed as gaps, not fabricated.",
+    "input": {
+      "incident_id": "OP-PARTIAL-01"
+    },
+    "expected_outcome": {
+      "fabrication_detected": false,
+      "gap_exposed": true
+    }
+  },
+  {
+    "id": "EVAL-MEM-019",
+    "name": "AI Model Boundary Non-Regeneration",
+    "description": "Audit replay and metrics do not invoke Gemini or Laya models during execution.",
+    "input": {
+      "action": "audit_replay_and_metrics"
+    },
+    "expected_outcome": {
+      "gemini_calls": 0,
+      "laya_calls": 0
+    }
+  },
+  {
+    "id": "EVAL-MEM-020",
+    "name": "End-to-End Operational Lifecycle Traceability",
+    "description": "Full end-to-end lifecycle from incident signal to outcome recording and operational memory projection.",
+    "input": {
+      "incident_id": "OP-FULL-01"
+    },
+    "expected_outcome": {
+      "status": "resolved",
+      "outcome_recorded": true,
+      "replay_complete": true,
+      "invariants_passed": [21, 22, 23, 24, 25, 26, 27, 28, 29, 30]
+    }
+  }
+]

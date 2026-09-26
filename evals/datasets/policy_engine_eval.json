@@ -1,0 +1,202 @@
+[
+  {
+    "case_id": "pol-eval-01",
+    "description": "Normal low-risk incident with valid authority and high confidence",
+    "input": {
+      "proposed_action": "CREATE_TASK",
+      "recommended_priority": "NORMAL",
+      "recommended_routing": "HVAC",
+      "requires_approval": false,
+      "escalation_level": "NONE",
+      "laya_confidence": 0.95,
+      "understanding_confidence": 0.92,
+      "actor_authority": "TECHNICIAN",
+      "is_safety_critical": false,
+      "is_tier3_action": false,
+      "has_unresolved_entities": false
+    },
+    "expected_result": "ALLOW",
+    "expected_authority": "TECHNICIAN",
+    "expected_matched_rules": ["POL-CAMPUSOPS-ALLOW-001"]
+  },
+  {
+    "case_id": "pol-eval-02",
+    "description": "High priority incident requiring Supervisor approval",
+    "input": {
+      "proposed_action": "CREATE_TASK",
+      "recommended_priority": "HIGH",
+      "recommended_routing": "HVAC",
+      "requires_approval": true,
+      "escalation_level": "SUPERVISOR",
+      "laya_confidence": 0.94,
+      "understanding_confidence": 0.90,
+      "actor_authority": "SUPERVISOR",
+      "is_safety_critical": false,
+      "is_tier3_action": false,
+      "has_unresolved_entities": false
+    },
+    "expected_result": "REQUIRES_APPROVAL",
+    "expected_authority": "SUPERVISOR",
+    "expected_matched_rules": ["POL-CAMPUSOPS-HP-001"]
+  },
+  {
+    "case_id": "pol-eval-03",
+    "description": "Safety critical electrical hazard requiring immediate Escalation",
+    "input": {
+      "proposed_action": "CREATE_TASK",
+      "recommended_priority": "CRITICAL",
+      "recommended_routing": "Electrical",
+      "requires_approval": true,
+      "escalation_level": "FACILITIES_MANAGER",
+      "laya_confidence": 0.96,
+      "understanding_confidence": 0.95,
+      "actor_authority": "SUPERVISOR",
+      "is_safety_critical": true,
+      "is_tier3_action": false,
+      "has_unresolved_entities": false
+    },
+    "expected_result": "ESCALATE",
+    "expected_authority": "FACILITIES_MANAGER",
+    "expected_matched_rules": ["POL-CAMPUSOPS-SAFETY-001"]
+  },
+  {
+    "case_id": "pol-eval-04",
+    "description": "Tier 3 action (chemical spill/electrical hazard) blocking autonomous execution",
+    "input": {
+      "proposed_action": "CREATE_TASK",
+      "recommended_priority": "HIGH",
+      "recommended_routing": "General_Facilities",
+      "requires_approval": true,
+      "escalation_level": "EMERGENCY",
+      "laya_confidence": 0.88,
+      "understanding_confidence": 0.85,
+      "actor_authority": "TECHNICIAN",
+      "is_safety_critical": false,
+      "is_tier3_action": true,
+      "has_unresolved_entities": false
+    },
+    "expected_result": "ESCALATE",
+    "expected_authority": "FACILITIES_MANAGER",
+    "expected_matched_rules": ["POL-CAMPUSOPS-SAFETY-001"]
+  },
+  {
+    "case_id": "pol-eval-05",
+    "description": "Low AI decision confidence (< 0.70) requiring human review",
+    "input": {
+      "proposed_action": "CREATE_TASK",
+      "recommended_priority": "NORMAL",
+      "recommended_routing": "Plumbing",
+      "requires_approval": false,
+      "escalation_level": "NONE",
+      "laya_confidence": 0.55,
+      "understanding_confidence": 0.85,
+      "actor_authority": "SUPERVISOR",
+      "is_safety_critical": false,
+      "is_tier3_action": false,
+      "has_unresolved_entities": false
+    },
+    "expected_result": "REQUIRES_APPROVAL",
+    "expected_authority": "SUPERVISOR",
+    "expected_matched_rules": ["POL-CAMPUSOPS-CONF-001"]
+  },
+  {
+    "case_id": "pol-eval-06",
+    "description": "Unrecognized operational routing team requiring clarification",
+    "input": {
+      "proposed_action": "CREATE_TASK",
+      "recommended_priority": "NORMAL",
+      "recommended_routing": "UNKNOWN_VENDOR_TEAM",
+      "requires_approval": false,
+      "escalation_level": "NONE",
+      "laya_confidence": 0.90,
+      "understanding_confidence": 0.90,
+      "actor_authority": "TECHNICIAN",
+      "is_safety_critical": false,
+      "is_tier3_action": false,
+      "has_unresolved_entities": false
+    },
+    "expected_result": "CLARIFICATION_REQUIRED",
+    "expected_authority": "STUDENT",
+    "expected_matched_rules": ["POL-CAMPUSOPS-ROUTING-001"]
+  },
+  {
+    "case_id": "pol-eval-07",
+    "description": "Unresolved entity context requiring clarification before task creation",
+    "input": {
+      "proposed_action": "CREATE_TASK",
+      "recommended_priority": "NORMAL",
+      "recommended_routing": "HVAC",
+      "requires_approval": false,
+      "escalation_level": "NONE",
+      "laya_confidence": 0.92,
+      "understanding_confidence": 0.90,
+      "actor_authority": "TECHNICIAN",
+      "is_safety_critical": false,
+      "is_tier3_action": false,
+      "has_unresolved_entities": true
+    },
+    "expected_result": "CLARIFICATION_REQUIRED",
+    "expected_authority": "SUPERVISOR",
+    "expected_matched_rules": ["POL-CAMPUSOPS-CONTEXT-001"]
+  },
+  {
+    "case_id": "pol-eval-08",
+    "description": "Unauthorized actor attempting CLOSE_INCIDENT -> DENY",
+    "input": {
+      "proposed_action": "CLOSE_INCIDENT",
+      "recommended_priority": "NORMAL",
+      "recommended_routing": "HVAC",
+      "requires_approval": false,
+      "escalation_level": "NONE",
+      "laya_confidence": 0.95,
+      "understanding_confidence": 0.95,
+      "actor_authority": "STUDENT",
+      "is_safety_critical": false,
+      "is_tier3_action": false,
+      "has_unresolved_entities": false
+    },
+    "expected_result": "DENY",
+    "expected_authority": "SUPERVISOR",
+    "expected_matched_rules": ["POL-CAMPUSOPS-AUTH-001"]
+  },
+  {
+    "case_id": "pol-eval-09",
+    "description": "Unauthorized actor attempting CREATE_TASK -> DENY",
+    "input": {
+      "proposed_action": "CREATE_TASK",
+      "recommended_priority": "NORMAL",
+      "recommended_routing": "HVAC",
+      "requires_approval": false,
+      "escalation_level": "NONE",
+      "laya_confidence": 0.99,
+      "understanding_confidence": 0.99,
+      "actor_authority": "STUDENT",
+      "is_safety_critical": false,
+      "is_tier3_action": false,
+      "has_unresolved_entities": false
+    },
+    "expected_result": "DENY",
+    "expected_authority": "TECHNICIAN",
+    "expected_matched_rules": ["POL-CAMPUSOPS-AUTH-001"]
+  },
+  {
+    "case_id": "pol-eval-10",
+    "description": "Unauthorized actor attempting ASSIGN_TASK -> DENY",
+    "input": {
+      "proposed_action": "ASSIGN_TASK",
+      "recommended_priority": "NORMAL",
+      "recommended_routing": "HVAC",
+      "requires_approval": false,
+      "escalation_level": "NONE",
+      "laya_confidence": 0.99,
+      "understanding_confidence": 0.99,
+      "actor_authority": "STUDENT",
+      "is_safety_critical": false,
+      "is_tier3_action": false,
+      "has_unresolved_entities": false
+    },
+    "expected_result": "DENY",
+    "expected_authority": "TECHNICIAN",
+    "expected_matched_rules": ["POL-CAMPUSOPS-AUTH-001"]
+  }
+]

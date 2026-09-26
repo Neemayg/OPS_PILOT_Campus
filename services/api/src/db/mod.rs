@@ -104,6 +104,153 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
             FOREIGN KEY (context_id) REFERENCES incident_contexts (id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS ix_incident_decisions_incident_id ON incident_decisions (incident_id);
+
+        CREATE TABLE IF NOT EXISTS incident_policy_evaluations (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            decision_id TEXT NOT NULL,
+            context_id TEXT NOT NULL,
+            policy_version TEXT NOT NULL,
+            result TEXT NOT NULL,
+            permitted_actions TEXT NOT NULL,
+            blocked_actions TEXT NOT NULL,
+            required_authority TEXT NOT NULL,
+            matched_rules TEXT NOT NULL,
+            rule_trace TEXT NOT NULL,
+            conflict_details TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+            FOREIGN KEY (decision_id) REFERENCES incident_decisions (id) ON DELETE CASCADE,
+            FOREIGN KEY (context_id) REFERENCES incident_contexts (id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS ix_policy_evaluations_incident_id ON incident_policy_evaluations (incident_id);
+
+        CREATE TABLE IF NOT EXISTS tasks (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            policy_evaluation_id TEXT NOT NULL,
+            decision_id TEXT NOT NULL,
+            context_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            assigned_to TEXT,
+            assigned_by TEXT,
+            required_role TEXT NOT NULL,
+            status TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            started_at TEXT,
+            completed_at TEXT,
+            FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+            FOREIGN KEY (policy_evaluation_id) REFERENCES incident_policy_evaluations (id) ON DELETE CASCADE,
+            FOREIGN KEY (decision_id) REFERENCES incident_decisions (id) ON DELETE CASCADE,
+            FOREIGN KEY (context_id) REFERENCES incident_contexts (id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS ix_tasks_incident_id ON tasks (incident_id);
+        CREATE INDEX IF NOT EXISTS ix_tasks_status ON tasks (status);
+        CREATE INDEX IF NOT EXISTS ix_tasks_assigned_to ON tasks (assigned_to);
+
+        CREATE TABLE IF NOT EXISTS task_approvals (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            incident_id TEXT NOT NULL,
+            approver_id TEXT NOT NULL,
+            approver_role TEXT NOT NULL,
+            approval_status TEXT NOT NULL,
+            comments TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS ix_task_approvals_task_id ON task_approvals (task_id);
+
+        CREATE TABLE IF NOT EXISTS task_notifications (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            recipient_id TEXT NOT NULL,
+            channel TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS ix_task_notifications_task_id ON task_notifications (task_id);
+
+        CREATE TABLE IF NOT EXISTS evidence (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            incident_id TEXT NOT NULL,
+            submitted_by TEXT NOT NULL,
+            evidence_type TEXT NOT NULL,
+            storage_reference TEXT NOT NULL,
+            mime_type TEXT NOT NULL,
+            file_size INTEGER NOT NULL,
+            checksum TEXT NOT NULL,
+            submitted_at TEXT NOT NULL,
+            metadata TEXT NOT NULL,
+            status TEXT NOT NULL,
+            FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE,
+            FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS ix_evidence_task_id ON evidence (task_id);
+        CREATE INDEX IF NOT EXISTS ix_evidence_incident_id ON evidence (incident_id);
+
+        CREATE TABLE IF NOT EXISTS evidence_analyses (
+            id TEXT PRIMARY KEY,
+            evidence_id TEXT NOT NULL,
+            task_id TEXT NOT NULL,
+            model_provider TEXT NOT NULL,
+            model_version TEXT NOT NULL,
+            observations TEXT NOT NULL,
+            completion_cues TEXT NOT NULL,
+            risk_cues TEXT NOT NULL,
+            contradictions TEXT NOT NULL,
+            confidence REAL NOT NULL,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (evidence_id) REFERENCES evidence (id) ON DELETE CASCADE,
+            FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS ix_evidence_analyses_evidence_id ON evidence_analyses (evidence_id);
+
+        CREATE TABLE IF NOT EXISTS verifications (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            incident_id TEXT NOT NULL,
+            verifier_id TEXT NOT NULL,
+            verifier_role TEXT NOT NULL,
+            result TEXT NOT NULL,
+            verification_rule_version TEXT NOT NULL,
+            rule_trace TEXT NOT NULL,
+            evidence_ids TEXT NOT NULL,
+            checklist_status TEXT NOT NULL,
+            comments TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE,
+            FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS outcomes (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            task_id TEXT NOT NULL UNIQUE,
+            verification_id TEXT NOT NULL,
+            result TEXT NOT NULL,
+            resolution_type TEXT NOT NULL,
+            resolved_at TEXT NOT NULL,
+            resolution_duration_seconds INTEGER,
+            rework_count INTEGER NOT NULL,
+            verification_status TEXT NOT NULL,
+            actor_id TEXT NOT NULL,
+            actor_role TEXT NOT NULL,
+            asset_id TEXT,
+            location_id TEXT,
+            notes TEXT,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+            FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE,
+            FOREIGN KEY (verification_id) REFERENCES verifications (id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS ix_outcomes_incident_id ON outcomes (incident_id);
+        CREATE INDEX IF NOT EXISTS ix_outcomes_task_id ON outcomes (task_id);
+        CREATE INDEX IF NOT EXISTS ix_outcomes_asset_id ON outcomes (asset_id);
+        CREATE INDEX IF NOT EXISTS ix_outcomes_location_id ON outcomes (location_id);
         "#,
     )
     .execute(pool)

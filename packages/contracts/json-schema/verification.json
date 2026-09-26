@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpsPilot Verification Contract",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "task_id": { "type": "string" },
+    "incident_id": { "type": "string" },
+    "verifier_id": { "type": "string" },
+    "verifier_role": { "type": "string" },
+    "result": {
+      "type": "string",
+      "enum": [
+        "EVIDENCE_INCOMPLETE",
+        "READY_FOR_APPROVAL",
+        "VERIFIED",
+        "REJECTED",
+        "REWORK_REQUIRED",
+        "VERIFICATION_UNAVAILABLE"
+      ]
+    },
+    "verification_rule_version": { "type": "string" },
+    "rule_trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rule_id": { "type": "string" },
+          "description": { "type": "string" },
+          "matched": { "type": "boolean" },
+          "effect": { "type": "string" }
+        }
+      }
+    },
+    "evidence_ids": { "type": "array", "items": { "type": "string" } },
+    "checklist_status": { "type": "object" },
+    "comments": { "type": ["string", "null"] },
+    "created_at": { "type": "string", "format": "date-time" }
+  },
+  "required": [
+    "id",
+    "task_id",
+    "incident_id",
+    "verifier_id",
+    "verifier_role",
+    "result",
+    "verification_rule_version",
+    "rule_trace",
+    "evidence_ids",
+    "checklist_status",
+    "created_at"
+  ]
+}

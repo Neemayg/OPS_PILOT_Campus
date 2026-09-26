@@ -1,5 +1,11 @@
 pub mod context;
 pub mod decision;
+pub mod evidence;
 pub mod health;
 pub mod incidents;
+pub mod memory;
+pub mod metrics;
+pub mod policy;
+pub mod task;
 pub mod understanding;
+pub mod verification;

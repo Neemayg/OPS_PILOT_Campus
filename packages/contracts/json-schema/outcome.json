@@ -5,10 +5,33 @@
   "properties": {
     "id": { "type": "string" },
     "incident_id": { "type": "string" },
-    "resolution_status": { "type": "string" },
-    "resolution_time_minutes": { "type": "integer" },
-    "lessons_learned": { "type": "string" },
-    "closed_at": { "type": "string", "format": "date-time" }
+    "task_id": { "type": "string" },
+    "verification_id": { "type": "string" },
+    "result": { "type": "string" },
+    "resolution_type": { "type": "string" },
+    "resolved_at": { "type": "string", "format": "date-time" },
+    "resolution_duration_seconds": { "type": ["integer", "null"] },
+    "rework_count": { "type": "integer" },
+    "verification_status": { "type": "string" },
+    "actor_id": { "type": "string" },
+    "actor_role": { "type": "string" },
+    "asset_id": { "type": ["string", "null"] },
+    "location_id": { "type": ["string", "null"] },
+    "notes": { "type": ["string", "null"] },
+    "created_at": { "type": "string", "format": "date-time" }
   },
-  "required": ["id", "incident_id", "resolution_status", "closed_at"]
+  "required": [
+    "id",
+    "incident_id",
+    "task_id",
+    "verification_id",
+    "result",
+    "resolution_type",
+    "resolved_at",
+    "rework_count",
+    "verification_status",
+    "actor_id",
+    "actor_role",
+    "created_at"
+  ]
 }

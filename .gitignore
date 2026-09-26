@@ -25,6 +25,7 @@ dist/
 # Data & Uploads
 data/uploads/*
 !data/uploads/.gitkeep
+knowledge/okf/OP-*
 
 # IDEs & System
 .DS_Store

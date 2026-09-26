@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpsPilot Audit Replay Contract",
+  "type": "object",
+  "properties": {
+    "incident_id": { "type": "string" },
+    "timeline_version": { "type": "string" },
+    "current_state": { "type": "string" },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "timestamp": { "type": "string", "format": "date-time" },
+          "event_type": { "type": "string" },
+          "actor_id": { "type": "string" },
+          "resource_type": { "type": "string" },
+          "resource_id": { "type": "string" },
+          "details": { "type": "object" }
+        },
+        "required": ["id", "timestamp", "event_type", "actor_id", "resource_type", "resource_id"]
+      }
+    },
+    "duration_summary": {
+      "type": "object",
+      "properties": {
+        "total_resolution_duration_seconds": { "type": ["integer", "null"] },
+        "time_to_task_creation_seconds": { "type": ["integer", "null"] },
+        "time_to_task_completion_seconds": { "type": ["integer", "null"] },
+        "time_to_verification_seconds": { "type": ["integer", "null"] }
+      }
+    },
+    "traceability": {
+      "type": "object",
+      "properties": {
+        "incident_id": { "type": "string" },
+        "understanding_id": { "type": ["string", "null"] },
+        "context_id": { "type": ["string", "null"] },
+        "decision_id": { "type": ["string", "null"] },
+        "policy_evaluation_id": { "type": ["string", "null"] },
+        "task_ids": { "type": "array", "items": { "type": "string" } },
+        "evidence_ids": { "type": "array", "items": { "type": "string" } },
+        "verification_ids": { "type": "array", "items": { "type": "string" } },
+        "outcome_id": { "type": ["string", "null"] }
+      },
+      "required": ["incident_id", "task_ids", "evidence_ids", "verification_ids"]
+    }
+  },
+  "required": ["incident_id", "timeline_version", "current_state", "events", "duration_summary", "traceability"]
+}
