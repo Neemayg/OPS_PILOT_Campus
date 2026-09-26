@@ -2,7 +2,7 @@
 **Operational Intelligence & Execution for the Physical World**
 
 **Team Synapse Innovators**
-Nimai Gupta · Lakshay Sharma
+Neemay Gupta · Lakshay Sharma
 
 OpsPilot turns messy, unstructured physical-world operational signals into governed, verifiable execution and operational memory. Rather than simply generating AI recommendations, OpsPilot provides a deterministic, closed-loop execution layer where AI informs decisions, but rigid policy and workflow engines govern execution, verification, and memory.
 
@@ -14,7 +14,7 @@ OpsPilot turns messy, unstructured physical-world operational signals into gover
 | :--- | :--- |
 | **Product** | OpsPilot |
 | **Team** | Synapse Innovators |
-| **Members** | Nimai Gupta, Lakshay Sharma |
+| **Members** | Neemay Gupta, Lakshay Sharma |
 | **Primary Domain** | Physical-world / Campus Operations |
 | **Backend Core** | Rust (Axum, Tokio, SQLx) |
 | **Frontend** | Next.js PWA |
