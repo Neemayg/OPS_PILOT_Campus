@@ -1,10 +1,31 @@
-# OpsPilot
-**Operational Intelligence & Execution for the Physical World**
+<div align="center">
+  <img src="https://via.placeholder.com/1200x300/0f172a/ffffff?text=OPSPILOT" alt="OpsPilot Banner" width="100%" />
 
-**Team Synapse Innovators**
-Neemay Gupta · Lakshay Sharma
+  <br />
+  <br />
 
-OpsPilot turns messy, unstructured physical-world operational signals into governed, verifiable execution and operational memory. Rather than simply generating AI recommendations, OpsPilot provides a deterministic, closed-loop execution layer where AI informs decisions, but rigid policy and workflow engines govern execution, verification, and memory.
+  <h1>OpsPilot</h1>
+  
+  <b>Operational Intelligence & Execution for the Physical World</b>
+  <br />
+  <br />
+  
+  <p>
+    Turning raw physical-world telemetry into governed, verifiable execution and operational memory.
+  </p>
+  
+  <br />
+  
+  <div>
+    <img src="https://img.shields.io/badge/Status-Active-brightgreen?style=flat-square" alt="Status" />
+    <img src="https://img.shields.io/badge/License-MIT-blue?style=flat-square" alt="License" />
+    <img src="https://img.shields.io/badge/Platform-Cross--Platform-gray?style=flat-square" alt="Platform" />
+  </div>
+
+  <br />
+  
+  <p>Built by <b>Synapse Innovators</b> (Neemay Gupta & Lakshay Sharma)</p>
+</div>
 
 ---
 
@@ -69,17 +90,17 @@ OpsPilot processes every operation through a rigorous, causal lifecycle:
 
 ```mermaid
 graph TD
-    subgraph Interfaces
-        PWA[Next.js PWA]
-        CLI[Rust CLI]
+    subgraph Interfaces["Interfaces"]
+        PWA["Next.js PWA"]
+        CLI["Rust CLI"]
     end
 
-    subgraph Core[Rust OpsPilot Core]
-        API[API / HTTP Handlers]
-        Policy[Deterministic Policy Engine]
-        Workflow[Workflow & State Engine]
-        Verify[Verification Engine]
-        Memory[Outcome & Memory Engine]
+    subgraph Core["Rust OpsPilot Core"]
+        API["API / HTTP Handlers"]
+        Policy["Deterministic Policy Engine"]
+        Workflow["Workflow & State Engine"]
+        Verify["Verification Engine"]
+        Memory["Outcome & Memory Engine"]
         
         API --> Policy
         Policy --> Workflow
@@ -87,14 +108,14 @@ graph TD
         Verify --> Memory
     end
 
-    subgraph Intelligence
-        Gemini[Gemini: Understand]
-        Laya[Laya: Decide]
-        OKF[Knowledge / Context]
+    subgraph Intelligence["Intelligence"]
+        Gemini["Gemini: Understand"]
+        Laya["Laya: Decide"]
+        OKF["Knowledge / Context"]
     end
 
-    subgraph Persistence
-        DB[(PostgreSQL)]
+    subgraph Persistence["Persistence"]
+        DB[("PostgreSQL")]
     end
 
     PWA --> API
