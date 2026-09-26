@@ -31,10 +31,10 @@ async def evaluate_decision(request: OperationalDecisionRequest):
     Evaluates typed operational decisions (Routing: choice, Priority: score, Approval: noul, Escalation: choice).
     Does NOT execute policy rules or mutate database records.
     """
-    inp = request.structured_input
+    inp = request.structured_input or request.structured_state or request.context or {}
     category = str(inp.get("category_candidate", "")).upper()
     issue = str(inp.get("issue_candidate", "")).lower()
-    raw_signal = str(inp.get("raw_signal", "")).lower()
+    raw_signal = str(inp.get("raw_signal", request.raw_signal or "")).lower()
     urgency_cues = inp.get("urgency_cues", [])
 
     # 1. Routing Decision (Primitive: CHOICE)

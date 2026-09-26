@@ -5,9 +5,9 @@
 To prevent code overlap and merge conflicts, each founder owns specific directories:
 
 - **Founder A Owned**:
-  - `services/api/`
-  - `services/laya/`
-  - `tools/cli/`
+  - `services/api/` (Rust Core Authoritative Backend)
+  - `services/laya/` (Python Laya Microservice Boundary)
+  - `tools/cli/` (Rust CLI)
   - `knowledge/`
   - `evals/`
   - `infra/`
@@ -26,7 +26,15 @@ To prevent code overlap and merge conflicts, each founder owns specific director
 
 ---
 
-## 2. Shared Contract Protocol
+## 2. Authoritative Backend Protocol
+
+- **Rust is the Authoritative Backend**: `services/api` is a compiled Rust application (Axum + Tokio + SQLx).
+- **Single Source of Truth**: Both Next.js PWA (`apps/web`) and Rust CLI (`tools/cli`) connect exclusively to the Rust HTTP backend.
+- **Laya Service Boundary**: `services/laya` remains a dedicated Python microservice on port 8001 called by the Rust backend via HTTP.
+
+---
+
+## 3. Shared Contract Protocol
 
 Modifications to `packages/contracts/` dictate the interface boundary between Founder A and Founder B.
 
@@ -38,7 +46,7 @@ Modifications to `packages/contracts/` dictate the interface boundary between Fo
 
 ---
 
-## 3. Git Workflow Rules
+## 4. Git Workflow Rules
 
 - **Branch Model**: Development occurs on `main` or short-lived feature branches.
 - **Synchronization**: Always execute `git pull --rebase origin main` before committing or pushing.
@@ -47,7 +55,7 @@ Modifications to `packages/contracts/` dictate the interface boundary between Fo
 
 ---
 
-## 4. Architectural Boundaries
+## 5. Architectural Boundaries
 
 - **Zero Direct Database Access**: The frontend PWA (`apps/web`) and Rust CLI (`tools/cli`) MUST NOT access the database or external AI models directly.
 - **Deterministic Policy Enforcement**: AI outputs MUST pass through the deterministic policy engine before any state transitions or database writes are executed.

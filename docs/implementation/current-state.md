@@ -2,37 +2,41 @@
 
 ## Active Slice & Status
 
-- **Current Architectural State**: **STAGE 0 COMPLETE**
-- **Slice A (Incident Core)**: **COMPLETE**
-- **Slice B (Gemini Incident Understanding)**: **COMPLETE**
-- **Slice C (Operational Context Engine)**: **COMPLETE**
-- **Slice D (Laya Operational Decision Engine)**: **COMPLETE**
-- **Active Vertical Slice**: **SLICE E — DETERMINISTIC POLICY ENGINE**
+- **Current Architectural State**: **RUST CORE MIGRATION GATE COMPLETE**
+- **Authoritative Backend**: **RUST CORE (`services/api`)**
+- **Python Backend Disposition**: Deprecated & preserved for reference only (`services/api_python_reference`)
+- **Slice A (Incident Core)**: **COMPLETE (Rust Core)**
+- **Slice B (Gemini Incident Understanding)**: **COMPLETE (Rust Core)**
+- **Slice C (Operational Context Engine)**: **COMPLETE (Rust Core)**
+- **Slice D (Laya Operational Decision Engine)**: **COMPLETE (Rust Core)**
+- **Next Slice**: **SLICE E — DETERMINISTIC POLICY ENGINE**
 
 ---
 
 ## Implemented Components & Boundaries
 
-### Backend API (`services/api`)
+### Rust Core API (`services/api`)
+- `GET /health`: System health check (`status`, `service`, `backend`, `version`).
 - `POST /api/v1/incidents`: Creates incident in canonical `reported` state.
 - `GET /api/v1/incidents/{id}`: Fetches incident by ID.
 - `GET /api/v1/incidents`: Lists paginated incidents.
 - `POST /api/v1/incidents/{id}/understand`: Invokes Gemini capacity pool to extract structured understanding.
+- `GET /api/v1/incidents/{id}/understand`: Fetches latest understanding.
 - `POST /api/v1/incidents/{id}/context`: Assembles OKF operational context bundle.
-- `POST /api/v1/incidents/{id}/decision`: Evaluates Laya typed operational decisions (Priority: score, Routing: choice, Approval: noul, Escalation: choice), stores result in `incident_decisions`, and records `DECISION_GENERATED` audit event.
+- `GET /api/v1/incidents/{id}/context`: Fetches latest context bundle.
+- `POST /api/v1/incidents/{id}/decision`: Evaluates Laya typed operational decisions (Priority: score, Routing: choice, Approval: noul, Escalation: choice), stores result in `incident_decisions`, and records `DECISION_GENERATED` audit event. Enforces prerequisite check (422 response if missing understanding/context).
 - `GET /api/v1/incidents/{id}/decision`: Fetches latest stored decision recommendation.
 
-### Laya Decision Engine Boundary (`services/laya`)
-- `POST /api/v1/decision`: Evaluates decision primitives and returns structured decision payload.
+### Laya Decision Engine Service Boundary (`services/laya`)
+- `POST /api/v1/decision`: Dedicated Python microservice on port 8001 evaluating typed decision primitives.
 
-### Evaluation Suite (`evals/`)
-- `evals/datasets/operational_decision_eval.json` & `run_decision_eval.py`: Evaluation suite passing 100% accuracy across routing, priority, approval, and escalation.
+### Rust CLI (`tools/cli`)
+- Targets Rust Core HTTP API directly.
 
 ---
 
 ## Verification & Test Execution Status
 
-- **`services/api` pytest**: 19/19 tests passed cleanly (`test_config.py`, `test_gemini_pool.py`, `test_health.py`, `test_incidents.py`, `test_understanding.py`, `test_context.py`, `test_decisions.py`).
-- **`services/laya` pytest**: 2/2 tests passed cleanly.
-- **Laya Eval Runner**: 100% accuracy across test dataset.
-- **OKF Validation**: All 12 OKF documents verified valid.
+- **Rust Core API Test Suite (`services/api`)**: All integration tests passed cleanly (`cargo test`).
+- **Laya Microservice Test Suite (`services/laya`)**: All unit & API tests passed cleanly (`pytest`).
+- **OKF Validation**: All OKF documents verified valid.

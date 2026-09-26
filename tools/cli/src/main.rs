@@ -22,11 +22,8 @@ enum Commands {
 struct HealthResponse {
     status: String,
     service: String,
+    backend: Option<String>,
     version: String,
-    environment: String,
-    database: serde_json::Value,
-    laya: serde_json::Value,
-    gemini_pool: serde_json::Value,
 }
 
 #[tokio::main]
@@ -58,11 +55,8 @@ async fn check_status() -> Result<(), Box<dyn std::error::Error>> {
                 println!("===========================================");
                 println!("Overall Status : {}", health.status.to_uppercase());
                 println!("Service        : {}", health.service);
+                println!("Backend        : {}", health.backend.as_deref().unwrap_or("rust-core"));
                 println!("Version        : {}", health.version);
-                println!("Environment    : {}", health.environment);
-                println!("Database       : {}", health.database.get("status").unwrap_or(&serde_json::Value::String("unknown".into())));
-                println!("Laya Engine    : {}", health.laya.get("status").unwrap_or(&serde_json::Value::String("unknown".into())));
-                println!("Gemini Pool    : {} active credential(s)", health.gemini_pool.get("capacity_pool").and_then(|p| p.get("active_credentials")).unwrap_or(&serde_json::Value::Number(0.into())));
                 println!("===========================================\n");
             } else {
                 println!("✗ Backend returned HTTP error: {}", resp.status());
@@ -71,7 +65,7 @@ async fn check_status() -> Result<(), Box<dyn std::error::Error>> {
         Err(e) => {
             println!("\n✗ Failed to reach OpsPilot Backend at {}", health_url);
             println!("  Error: {}", e);
-            println!("  Make sure the FastAPI backend (services/api) is running.\n");
+            println!("  Make sure the Rust core backend (services/api) is running.\n");
         }
     }
 

@@ -6,11 +6,14 @@ class OperationalDecisionRequest(BaseModel):
     """Input payload for Laya Operational Decision Engine."""
 
     incident_id: str = Field(..., description="Unique incident ID")
-    context_id: str = Field(..., description="Associated Context Bundle ID")
-    structured_input: Dict[str, Any] = Field(
-        ...,
+    context_id: Optional[str] = Field(None, description="Associated Context Bundle ID")
+    structured_input: Optional[Dict[str, Any]] = Field(
+        None,
         description="Compact operational state containing raw signal, Gemini understanding, and resolved context"
     )
+    raw_signal: Optional[str] = Field(None, description="Raw report text")
+    context: Optional[Dict[str, Any]] = Field(None, description="Operational context bundle")
+    structured_state: Optional[Dict[str, Any]] = Field(None, description="Structured state dictionary")
 
 
 class LayaDecisionPayload(BaseModel):

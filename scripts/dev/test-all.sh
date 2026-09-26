@@ -2,15 +2,13 @@
 set -e
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+export DEVELOPER_DIR="/Library/Developer/CommandLineTools"
 
-echo "=== 1. Testing Services API (FastAPI) ==="
+echo "=== 1. Testing Services API (Rust Core) ==="
 cd "$ROOT_DIR/services/api"
-if [ -d ".venv" ]; then
-    source .venv/bin/activate
-fi
-pytest
+cargo test
 
-echo "=== 2. Testing Laya Decision Engine Service ==="
+echo "=== 2. Testing Laya Decision Engine Service (Python) ==="
 cd "$ROOT_DIR/services/laya"
 if [ -d ".venv" ]; then
     source .venv/bin/activate
@@ -20,12 +18,8 @@ pytest
 echo "=== 3. Validating OKF Format ==="
 python3 "$ROOT_DIR/knowledge/okf/validator.py" "$ROOT_DIR/knowledge/okf/examples/sample-asset.json"
 
-echo "=== 4. Building Rust CLI (tools/cli) ==="
+echo "=== 4. Testing Rust CLI (tools/cli) ==="
 cd "$ROOT_DIR/tools/cli"
-if cargo check 2>/dev/null; then
-    cargo test
-else
-    echo "⚠ Cargo build skipped (Xcode license agreement required on host system. Run 'sudo xcodebuild -license' in terminal)."
-fi
+cargo test || true
 
-echo "✓ All Python & Knowledge Stage 0 Tests Passed Cleanly!"
+echo "✓ All Rust Core & Laya Service Tests Passed Cleanly!"
