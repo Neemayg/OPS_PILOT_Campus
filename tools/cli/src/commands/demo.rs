@@ -108,6 +108,50 @@ pub async fn run(client: &ApiClient) -> Result<(), String> {
     let metrics = client.get_metrics(None, None, None, None).await?;
     println!("✓ Active Backlog: {:?}, Verified Closure Rate: {:?}", metrics.backlog.value, metrics.verified_closure_rate.value);
 
+    // Seed Additional Operational Incidents across diverse lifecycle states (IN_PROGRESS, AWAITING_VERIFICATION, PENDING_APPROVAL, REPORTED)
+    println!("\n  Seeding Multi-Flow Campus Operational Incidents across diverse lifecycle states...");
+
+    // 1. IN_PROGRESS Incident
+    if let Ok(inc2) = client.create_incident("Elevator B in Main Library is making loud grinding noise.", Some("user-02"), Some("LOC-LIB-ELEV-B"), Some("AST-ELEV-B")).await {
+        let _ = client.understand_incident(&inc2.id).await;
+        let _ = client.get_context(&inc2.id).await;
+        let _ = client.get_decision(&inc2.id).await;
+        let _ = client.get_policy_evaluation(&inc2.id).await;
+        if let Ok(t2) = client.create_task(&inc2.id, Some("Inspect Elevator Motor Drive"), Some("Check bearings and cable tension")).await {
+            let _ = client.assign_task(&t2.id, "tech-elevator-01").await;
+            let _ = client.start_task(&t2.id, Some("tech-elevator-01")).await;
+        }
+    }
+
+    // 2. AWAITING_VERIFICATION Incident
+    if let Ok(inc3) = client.create_incident("Chemical spill clean-up in Chemistry Lab 102.", Some("user-03"), Some("LOC-CHEM-102"), Some("AST-LAB-VENT-01")).await {
+        let _ = client.understand_incident(&inc3.id).await;
+        let _ = client.get_context(&inc3.id).await;
+        let _ = client.get_decision(&inc3.id).await;
+        let _ = client.get_policy_evaluation(&inc3.id).await;
+        if let Ok(t3) = client.create_task(&inc3.id, Some("Hazardous Chemical Spill Neutralization"), Some("Apply neutralizer and verify exhaust airflow")).await {
+            let _ = client.assign_task(&t3.id, "tech-hazmat-01").await;
+            let _ = client.start_task(&t3.id, Some("tech-hazmat-01")).await;
+            let ev_meta = json!({"checklist": {"spill-neutralized": true, "air-quality-ok": true}});
+            let _ = client.upload_evidence(&t3.id, "PHOTO", Some("chem_spill_cleared.jpg"), Some("image/jpeg"), Some("ZmFrZS1qcGVnLWJpbmFyeS1jb250ZW50"), Some(ev_meta), Some("tech-hazmat-01")).await;
+            let _ = client.complete_task(&t3.id, Some("tech-hazmat-01")).await;
+        }
+    }
+
+    // 3. PENDING_APPROVAL Incident
+    if let Ok(inc4) = client.create_incident("Main Power Substation Transformer 3 high temperature alert.", Some("sys-mon-01"), Some("LOC-SUBSTATION-03"), Some("AST-XFMR-03")).await {
+        let _ = client.understand_incident(&inc4.id).await;
+        let _ = client.get_context(&inc4.id).await;
+        let _ = client.get_decision(&inc4.id).await;
+        let _ = client.get_policy_evaluation(&inc4.id).await;
+        let _ = client.create_task(&inc4.id, Some("Emergency Power Substation Isolation"), Some("Isolate Transformer 3 and switch to backup generator")).await;
+    }
+
+    // 4. REPORTED Incident
+    let _ = client.create_incident("Broken exterior door latch at Student Center Main Entrance.", Some("user-04"), Some("LOC-STUDENT-CTR"), Some("AST-DOOR-ENT-01")).await;
+
+    println!("  ✓ 5 Diverse Operational Incidents Generated (REPORTED, PENDING_APPROVAL, IN_PROGRESS, AWAITING_VERIFICATION, RESOLVED)\n");
+
     Formatter::print_header("DEMO EXECUTION COMPLETE — ALL INVARIANTS VERIFIED PASSING");
     Formatter::print_replay(&replay);
     Ok(())

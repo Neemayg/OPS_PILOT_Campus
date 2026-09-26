@@ -114,6 +114,8 @@ pub enum IncidentCommands {
     Inspect { id: String },
     /// Run Gemini multilingual signal understanding
     Understand { id: String },
+    /// Reconstruct chronological operational lifecycle (Audit Replay)
+    Replay { id: String },
     /// Submit new natural language incident signal
     Create {
         #[arg(short, long)]
@@ -254,6 +256,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             IncidentCommands::List => incident::list(&client, json_mode).await,
             IncidentCommands::Inspect { id } => incident::inspect(&client, id, json_mode).await,
             IncidentCommands::Understand { id } => incident::understand(&client, id, json_mode).await,
+            IncidentCommands::Replay { id } => replay::show(&client, id, json_mode).await,
             IncidentCommands::Create {
                 signal,
                 reporter,
