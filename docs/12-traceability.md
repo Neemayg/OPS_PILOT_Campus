@@ -1,8 +1,8 @@
 # OpsPilot — Requirements Traceability Matrix
 
-## Slice A, B, C, D, E, F, G & H Traceability Matrix (Rust Core Backend)
+## Slice A, B, C, D, E, F, G, H & I Traceability Matrix (Rust Core Backend & Rust CLI)
 
-| Requirement | API Endpoint | Domain Service / Module | Database Model / Component | Automated Test | Status |
+| Requirement | API Endpoint / Interface | Domain Service / Module | Database Model / Component | Automated Test | Status |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **REQ-CORE-01**: Rust Core Authoritative Monolith | `GET /health` | `src/main.rs` & `src/http/` | Tokio + Axum + SQLx (`services/api`) | `test_health_check` | **VERIFIED** |
 | **REQ-INC-01**: Natural language signal submission | `POST /api/v1/incidents` | `http/handlers/incidents.rs` | `incidents` table (`raw_signal`) | `test_slice_a_b_c_d_full_flow` | **VERIFIED** |
@@ -43,6 +43,15 @@
 | **REQ-MEM-02**: Deterministic Audit Replay Engine | `GET /api/v1/incidents/{id}/replay` | `workflow/replay_service.rs` | `audit_events` table (Read-only timeline) | `test_invariants_21_to_30_and_slice_h_e2e_flow` | **VERIFIED** |
 | **REQ-MEM-03**: Operational Memory Views (Asset/Location) | `GET /api/v1/memory/asset/{id}`, `/location/{id}` | `workflow/memory_service.rs` | `incidents`, `tasks`, `verifications`, `outcomes` | `test_invariants_21_to_30_and_slice_h_e2e_flow` | **VERIFIED** |
 | **REQ-MEM-04**: Operational Metrics Foundation | `GET /api/v1/metrics/operations` | `workflow/metrics_service.rs` | Timestamps & Outcome history (MTTR, FTR, etc.) | `test_invariants_21_to_30_and_slice_h_e2e_flow` | **VERIFIED** |
+| **REQ-CLI-01**: Pure Control Plane API Client Layer | HTTP APIs (`services/api`) | `tools/cli/src/api/client.rs` | `ApiClient` HTTP Client (Zero DB/AI logic) | `test_cli_full_end_to_end_and_commands` | **VERIFIED** |
+| **REQ-CLI-02**: Visual Terminal & Raw `--json` Formatting | CLI Stdout Presentation | `tools/cli/src/output/formatter.rs` | Dual-mode terminal presenter | `test_cli_full_end_to_end_and_commands` | **VERIFIED** |
+| **REQ-CLI-03**: Full Command Tree Execution | `opspilot <command>` | `tools/cli/src/commands/` | `clap` command hierarchy | `test_cli_full_end_to_end_and_commands` | **VERIFIED** |
+| **REQ-CLI-04**: Backend Error Mapping to Terminal | HTTP Error Responses | `tools/cli/src/api/client.rs` | `handle_error` (404, 403, 409, 422, 503) | `test_cli_error_handling_mappings` | **VERIFIED** |
+| **REQ-CLI-05**: Automated Demo Flow Execution | `opspilot demo` | `tools/cli/src/commands/demo.rs` | 13-Step Automated End-to-End Chain | `test_cli_full_end_to_end_and_commands` | **VERIFIED** |
+
+---
+
+> **Note**: Implementation completion is verified against internal software automated tests. Customer/field validation occurs separately during CampusOps trial runs.
 
 ---
 

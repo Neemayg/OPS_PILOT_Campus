@@ -2,18 +2,22 @@
 
 ## Active Slice & Status
 
-- **Current Architectural State**: **SLICE H COMPLETE**
-- **Authoritative Backend**: **RUST CORE (`services/api`)**
+- **Current Architectural State**: **FOUNDER A BACKEND FROZEN**
+- **Authoritative Backend Core**: **RUST CORE (`services/api`) [FROZEN]**
+- **Authoritative CLI Control Plane**: **RUST CLI (`tools/cli`) [FROZEN]**
 - **Python Backend Disposition**: Deprecated & preserved for reference only (`services/api_python_reference`)
-- **Slice A (Incident Core)**: **COMPLETE (Rust Core)**
-- **Slice B (Gemini Incident Understanding)**: **COMPLETE (Rust Core)**
-- **Slice C (Operational Context Engine)**: **COMPLETE (Rust Core)**
-- **Slice D (Laya Operational Decision Engine)**: **COMPLETE (Rust Core)**
-- **Slice E (Deterministic Policy Engine)**: **COMPLETE & HARDENED (Two-Stage Authorization Gate)**
-- **Slice F (Workflow Execution & Task Management)**: **COMPLETE (Rust Core)**
-- **Slice G (Field Execution + Evidence / Verification)**: **COMPLETE (Rust Core)**
-- **Slice H (Operational Memory + Audit Replay + Metrics Foundation)**: **COMPLETE (Rust Core)**
-- **Next Slice**: **SLICE I — RUST CLI CONTROL PLANE + FULL SYSTEM INTEGRATION**
+- **Slice A (Incident Core)**: **COMPLETE & FROZEN (Rust Core)**
+- **Slice B (Gemini Incident Understanding)**: **COMPLETE & FROZEN (Rust Core)**
+- **Slice C (Operational Context Engine)**: **COMPLETE & FROZEN (Rust Core)**
+- **Slice D (Laya Operational Decision Engine)**: **COMPLETE & FROZEN (Rust Core)**
+- **Slice E (Deterministic Policy Engine)**: **COMPLETE & FROZEN (Two-Stage Authorization Gate)**
+- **Slice F (Workflow Execution & Task Management)**: **COMPLETE & FROZEN (Rust Core)**
+- **Slice G (Field Execution + Evidence / Verification)**: **COMPLETE & FROZEN (Rust Core)**
+- **Slice H (Operational Memory + Audit Replay + Metrics Foundation)**: **COMPLETE & FROZEN (Rust Core)**
+- **Slice I (Rust CLI Control Plane + Full System Integration)**: **COMPLETE & FROZEN (Rust CLI)**
+- **System Integration Gate**: **COMPLETE & FROZEN**
+- **Founder A Status**: **FOUNDER A BACKEND FROZEN**
+- **Next Stage**: **FOUNDER B PWA INTEGRATION + JOINT HACKATHON POLISH**
 
 ---
 
@@ -54,11 +58,16 @@
 - `GET /api/v1/memory/technician/{id}`: Aggregates technician work history (`OperationalMemoryService`).
 - `GET /api/v1/memory/recurrence/{incident_id}`: Checks historical incident recurrence (`OperationalMemoryService`).
 
+### Rust CLI Control Plane (`tools/cli`)
+- Full CLI command hierarchy (`status`, `incident`, `context`, `decision`, `policy`, `task`, `evidence`, `verification`, `outcome`, `replay`, `memory`, `metrics`, `demo`).
+- Pure HTTP client communicating exclusively with `services/api`. Dual output formats (human-readable layout & `--json`).
+
 ---
 
 ## Verification & Test Execution Status
 
 - **Rust Core API Test Suite (`services/api`)**: 26/26 tests passed cleanly (`cargo test`), verifying all Slice A–H requirements, Invariants 21–30, audit replay, outcome persistence, and metrics foundation.
+- **Rust CLI Test Suite (`tools/cli`)**: 2/2 tests passed cleanly (`cargo test`), verifying full end-to-end command suite, API error mapping, and `demo` command.
 - **Laya Microservice Test Suite (`services/laya`)**: 2/2 tests passed cleanly (`pytest`).
 - **Evaluation Datasets**: `evals/datasets/operational_memory_eval.json` (20 cases), `evals/datasets/verification_eval.json` (25 cases), `evals/datasets/workflow_execution_eval.json` (20 cases).
 - **OKF Validation**: All OKF documents verified valid.

@@ -132,6 +132,10 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             "/api/v1/memory/recurrence/:incident_id",
             get(handlers::memory::get_recurrence_info),
         )
+        .route(
+            "/api/v1/demo/reset",
+            post(handlers::demo::reset_demo_data),
+        )
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)

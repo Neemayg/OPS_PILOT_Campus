@@ -358,6 +358,7 @@ impl TaskWorkflowService {
             task_id,
             actor_id,
             json!({
+                "incident_id": task.incident_id,
                 "approval_id": approval_id,
                 "approver_role": authority.to_string(),
                 "previous_status": "pending_approval",
@@ -502,6 +503,7 @@ impl TaskWorkflowService {
             task_id,
             actor_id,
             json!({
+                "incident_id": task.incident_id,
                 "assigned_to": selected_tech.id,
                 "technician_name": selected_tech.name,
                 "assigned_by": actor_id,
@@ -517,6 +519,7 @@ impl TaskWorkflowService {
             &notification_id,
             actor_id,
             json!({
+                "incident_id": task.incident_id,
                 "task_id": task_id,
                 "recipient_id": selected_tech.id,
                 "channel": "internal"
@@ -578,6 +581,7 @@ impl TaskWorkflowService {
             task_id,
             actor_id,
             json!({
+                "incident_id": task.incident_id,
                 "previous_status": "assigned",
                 "new_status": "in_progress",
                 "started_at": now
@@ -630,6 +634,7 @@ impl TaskWorkflowService {
             task_id,
             actor_id,
             json!({
+                "incident_id": task.incident_id,
                 "previous_status": "in_progress",
                 "new_status": "awaiting_verification",
                 "completed_at": now

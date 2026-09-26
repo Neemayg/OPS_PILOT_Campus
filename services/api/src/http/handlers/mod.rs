@@ -1,5 +1,6 @@
 pub mod context;
 pub mod decision;
+pub mod demo;
 pub mod evidence;
 pub mod health;
 pub mod incidents;

@@ -188,6 +188,8 @@ impl VerificationWorkflowService {
             &evidence_id,
             "system:gemini_analyzer",
             json!({
+                "incident_id": task.incident_id,
+                "task_id": task_id,
                 "analysis_id": analysis_id,
                 "confidence": analysis_res.confidence,
                 "contradictions_count": analysis_res.contradictions.len()
