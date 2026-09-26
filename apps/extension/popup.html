@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>OpsPilot Companion</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background-color: #0f172a;
+        color: #f8fafc;
+        width: 300px;
+        margin: 0;
+        padding: 16px;
+      }
+      h2 {
+        margin-top: 0;
+        font-size: 16px;
+        font-weight: 600;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .logo {
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+      }
+      p {
+        font-size: 13px;
+        color: #94a3b8;
+        line-height: 1.4;
+      }
+      .button {
+        display: block;
+        width: 100%;
+        padding: 10px;
+        margin-top: 12px;
+        background-color: #0ea5e9;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-align: center;
+        text-decoration: none;
+        box-sizing: border-box;
+      }
+      .button:hover {
+        background-color: #0284c7;
+      }
+      .footer {
+        margin-top: 16px;
+        font-size: 11px;
+        color: #475569;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>
+      <svg class="logo" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect width="24" height="24" rx="4" fill="#0ea5e9"/>
+        <path d="M12 6L18 10V18L12 14L6 18V10L12 6Z" fill="white"/>
+      </svg>
+      OpsPilot Companion
+    </h2>
+    <p>Highlight text on any webpage and right-click to instantly look up Asset Memory or report an incident in OpsPilot.</p>
+    
+    <a href="http://localhost:3000/app/incidents" target="_blank" class="button">Open OpsPilot Dashboard</a>
+    
+    <div class="footer">
+      Connected to localhost:3000
+    </div>
+  </body>
+</html>
