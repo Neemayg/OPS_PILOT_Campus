@@ -15,6 +15,15 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "OpsPilot",
   description: "Operational Intelligence & Execution Layer for the Physical World.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "OpsPilot",
+  },
+  icons: {
+    icon: "/icon-192x192.png",
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
