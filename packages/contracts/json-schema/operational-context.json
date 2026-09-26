@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpsPilot Operational Context Bundle Contract (Slice C)",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "incident_id": { "type": "string" },
+    "context_version": { "type": "string" },
+    "knowledge_version": { "type": "string" },
+    "context": {
+      "type": "object",
+      "properties": {
+        "incident_id": { "type": "string" },
+        "context_version": { "type": "string" },
+        "knowledge_version": { "type": "string" },
+        "resolved_entities": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "candidate_raw": { "type": "string" },
+              "entity_type": { "type": "string" },
+              "resolved_entity_id": { "type": ["string", "null"] },
+              "resolution_status": { "type": "string", "enum": ["resolved", "ambiguous", "unresolved"] },
+              "confidence": { "type": "number" },
+              "evidence": { "type": "array", "items": { "type": "string" } },
+              "ambiguous_candidates": { "type": "array", "items": { "type": "string" } }
+            },
+            "required": ["candidate_raw", "entity_type", "resolution_status"]
+          }
+        },
+        "relationships": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "subject": { "type": "string" },
+              "rel": { "type": "string" },
+              "object": { "type": "string" }
+            },
+            "required": ["subject", "rel", "object"]
+          }
+        },
+        "relevant_facts": { "type": "array", "items": { "type": "object" } },
+        "procedures": { "type": "array", "items": { "type": "object" } },
+        "policies": { "type": "array", "items": { "type": "object" } },
+        "people": { "type": "array", "items": { "type": "object" } },
+        "assets": { "type": "array", "items": { "type": "object" } },
+        "history": { "type": "array", "items": { "type": "object" } },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source_id": { "type": "string" },
+              "source_path": { "type": "string" },
+              "source_version": { "type": "string" },
+              "excerpt": { "type": "string" }
+            },
+            "required": ["source_id", "source_path", "source_version", "excerpt"]
+          }
+        },
+        "uncertainties": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["incident_id", "context_version", "knowledge_version", "resolved_entities", "relationships", "evidence", "uncertainties"]
+    },
+    "created_at": { "type": "string", "format": "date-time" }
+  },
+  "required": ["id", "incident_id", "context_version", "knowledge_version", "context", "created_at"]
+}

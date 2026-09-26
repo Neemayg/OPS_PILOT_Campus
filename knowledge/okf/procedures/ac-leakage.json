@@ -1,0 +1,30 @@
+{
+  "id": "okf:procedure:ac-leakage",
+  "type": "procedure",
+  "title": "AC Water Leakage Standard Operating Procedure (SOP-HVAC-04)",
+  "description": "Step-by-step procedure for handling split AC water condensation leaks in academic spaces",
+  "metadata": {
+    "sop_code": "SOP-HVAC-04",
+    "steps": [
+      "Isolate electrical power switch to prevent short circuits if water is near wiring.",
+      "Place absorbent mats or bucket underneath drip tray.",
+      "Inspect condensate drain pipe for blockages or ice buildup.",
+      "Flush drain pipe using low-pressure nitrogen or drain pump.",
+      "Verify indoor unit leveling and clean air filters."
+    ],
+    "estimated_duration_minutes": 45,
+    "category": "HVAC",
+    "aliases": ["ac leakage sop", "ac water leak procedure", "sop-hvac-04"]
+  },
+  "provenance": {
+    "source": "Campus Standard Operating Procedures Manual v3",
+    "last_updated": "2025-11-15T00:00:00Z",
+    "author": "Head of Engineering"
+  },
+  "relationships": [
+    {
+      "rel": "GOVERNED_BY",
+      "target_id": "okf:policy:maintenance-priority"
+    }
+  ]
+}

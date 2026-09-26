@@ -1,0 +1,17 @@
+{
+  "id": "okf:location:block-b",
+  "type": "location",
+  "title": "Science Block B",
+  "description": "Four-story academic building housing science lecture halls and laboratories",
+  "metadata": {
+    "building_code": "BLK-B",
+    "floors": 4,
+    "primary_use": "academic_classrooms"
+  },
+  "provenance": {
+    "source": "Campus Master Plan 2025",
+    "last_updated": "2026-01-10T09:00:00Z",
+    "author": "Estate Office"
+  },
+  "relationships": []
+}

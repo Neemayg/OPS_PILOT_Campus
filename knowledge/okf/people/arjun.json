@@ -1,0 +1,23 @@
+{
+  "id": "okf:person:arjun",
+  "type": "person",
+  "title": "Arjun Sharma",
+  "description": "Senior HVAC Maintenance Technician",
+  "metadata": {
+    "role": "technician",
+    "specialization": "HVAC & Refrigeration",
+    "phone": "+91-9876543210",
+    "aliases": ["arjun", "arjun sharma"]
+  },
+  "provenance": {
+    "source": "HR Staff Directory",
+    "last_updated": "2026-01-05T08:00:00Z",
+    "author": "Facilities Management"
+  },
+  "relationships": [
+    {
+      "rel": "MEMBER_OF",
+      "target_id": "okf:person:hvac-team"
+    }
+  ]
+}

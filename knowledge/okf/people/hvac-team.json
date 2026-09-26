@@ -1,0 +1,17 @@
+{
+  "id": "okf:person:hvac-team",
+  "type": "person",
+  "title": "HVAC Maintenance Team",
+  "description": "Campus Operations HVAC Maintenance Group",
+  "metadata": {
+    "role": "operational_team",
+    "lead": "okf:person:arjun",
+    "aliases": ["hvac team", "hvac maintenance", "cooling team"]
+  },
+  "provenance": {
+    "source": "Operations Roster 2026",
+    "last_updated": "2026-01-05T08:00:00Z",
+    "author": "Chief Operations Officer"
+  },
+  "relationships": []
+}

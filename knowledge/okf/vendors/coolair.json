@@ -1,0 +1,18 @@
+{
+  "id": "okf:vendor:coolair",
+  "type": "vendor",
+  "title": "CoolAir HVAC Solutions Pvt Ltd",
+  "description": "Authorized Daikin HVAC warranty contractor and external service provider",
+  "metadata": {
+    "contract_code": "VEND-2024-88",
+    "contact_phone": "+91-11-23456789",
+    "support_email": "service@coolair-hvac.com",
+    "aliases": ["coolair", "cool air", "daikin vendor"]
+  },
+  "provenance": {
+    "source": "Vendor Procurement Registry",
+    "last_updated": "2025-06-01T00:00:00Z",
+    "author": "Procurement Office"
+  },
+  "relationships": []
+}

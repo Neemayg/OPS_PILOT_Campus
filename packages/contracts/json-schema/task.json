@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpsPilot Task Contract",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "incident_id": { "type": "string" },
+    "assignee_id": { "type": "string" },
+    "priority": { "type": "string", "enum": ["low", "medium", "high", "critical"] },
+    "status": { "type": "string", "enum": ["pending", "assigned", "in_progress", "completed", "verified"] },
+    "created_at": { "type": "string", "format": "date-time" }
+  },
+  "required": ["id", "incident_id", "priority", "status"]
+}

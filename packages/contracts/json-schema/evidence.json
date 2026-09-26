@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpsPilot Evidence Contract",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "task_id": { "type": "string" },
+    "evidence_type": { "type": "string", "enum": ["photo", "measurement", "signature", "log"] },
+    "uri": { "type": "string" },
+    "captured_at": { "type": "string", "format": "date-time" }
+  },
+  "required": ["id", "task_id", "evidence_type", "uri", "captured_at"]
+}

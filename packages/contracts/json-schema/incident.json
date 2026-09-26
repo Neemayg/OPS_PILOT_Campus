@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpsPilot Incident Contract",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string", "pattern": "^OP-[0-9]{4,12}$" },
+    "raw_signal": { "type": "string" },
+    "reporter_id": { "type": ["string", "null"] },
+    "location_id": { "type": ["string", "null"] },
+    "asset_id": { "type": ["string", "null"] },
+    "status": {
+      "type": "string",
+      "enum": ["reported", "triaged", "contextualized", "assigned", "in_progress", "verified", "resolved", "closed"]
+    },
+    "created_at": { "type": "string", "format": "date-time" },
+    "updated_at": { "type": "string", "format": "date-time" }
+  },
+  "required": ["id", "raw_signal", "status", "created_at", "updated_at"]
+}

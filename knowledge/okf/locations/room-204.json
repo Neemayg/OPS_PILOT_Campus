@@ -1,0 +1,23 @@
+{
+  "id": "okf:location:room-204",
+  "type": "location",
+  "title": "Room 204",
+  "description": "Lecture room on 2nd Floor of Block B",
+  "metadata": {
+    "room_number": "204",
+    "floor": 2,
+    "capacity": 60,
+    "aliases": ["room 204", "rm 204", "room204"]
+  },
+  "provenance": {
+    "source": "Campus Space Allocation Registry",
+    "last_updated": "2026-01-12T10:00:00Z",
+    "author": "Facilities Office"
+  },
+  "relationships": [
+    {
+      "rel": "LOCATED_IN",
+      "target_id": "okf:location:block-b"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+[
+  {
+    "eval_id": "eval-01",
+    "input_signal": "Room 204 ka AC leak kar raha hai",
+    "expected_language": "hinglish",
+    "expected_category": "HVAC",
+    "expected_issue": "water leakage",
+    "expected_location": "Room 204",
+    "expected_asset": "AC",
+    "expected_missing_information": ["technician_contact", "exact_serial_number"]
+  },
+  {
+    "eval_id": "eval-02",
+    "input_signal": "Projector display in Science Hall is flickering continuously",
+    "expected_language": "en",
+    "expected_category": "AV/IT",
+    "expected_issue": "display malfunction",
+    "expected_location": "Science Hall",
+    "expected_asset": "Projector",
+    "expected_missing_information": ["model_number"]
+  },
+  {
+    "eval_id": "eval-03",
+    "input_signal": "Basement 2 main water pipe burst ho gaya hai",
+    "expected_language": "hinglish",
+    "expected_category": "Plumbing",
+    "expected_issue": "water pipe issue",
+    "expected_location": "Basement 2",
+    "expected_asset": "Pipe",
+    "expected_missing_information": ["shutoff_valve_location"]
+  }
+]

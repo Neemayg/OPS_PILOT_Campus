@@ -1,0 +1,33 @@
+{
+  "id": "okf:asset:ac-204",
+  "type": "asset",
+  "title": "AC-204 Split Air Conditioner",
+  "description": "2.0 Ton Inverter Split AC unit serving Room 204",
+  "metadata": {
+    "brand": "Daikin",
+    "model": "FTKF50U",
+    "serial_number": "DK-2022-88401",
+    "installation_date": "2022-03-15",
+    "status": "operational",
+    "aliases": ["ac-204", "ac 204", "ac", "air conditioner", "split ac"]
+  },
+  "provenance": {
+    "source": "Facilities Asset Inventory System",
+    "last_updated": "2026-02-01T11:30:00Z",
+    "author": "HVAC Supervisor"
+  },
+  "relationships": [
+    {
+      "rel": "LOCATED_IN",
+      "target_id": "okf:location:room-204"
+    },
+    {
+      "rel": "MAINTAINED_BY",
+      "target_id": "okf:person:hvac-team"
+    },
+    {
+      "rel": "SERVICED_BY_VENDOR",
+      "target_id": "okf:vendor:coolair"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "okf:asset:ac-204",
+  "type": "asset",
+  "title": "Room 204 Air Conditioner Unit",
+  "description": "Split AC unit mounted in Science Block Room 204",
+  "metadata": {
+    "brand": "Daikin",
+    "model": "FTKF50U",
+    "installation_year": 2022,
+    "serial_number": "DK-2022-88401"
+  },
+  "provenance": {
+    "source": "Campus Operations Asset Registry",
+    "last_updated": "2026-01-15T10:00:00Z",
+    "author": "Facilities Department"
+  },
+  "relationships": [
+    {
+      "rel": "LOCATED_IN",
+      "target_id": "okf:location:room-204"
+    },
+    {
+      "rel": "MAINTAINED_BY",
+      "target_id": "okf:vendor:cooltech-hvac"
+    }
+  ]
+}

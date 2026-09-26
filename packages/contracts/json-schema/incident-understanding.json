@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpsPilot Incident Understanding Contract (Slice B)",
+  "type": "object",
+  "properties": {
+    "id": { "type": "string" },
+    "incident_id": { "type": "string" },
+    "model_provider": { "type": "string" },
+    "model_version": { "type": "string" },
+    "project_id": { "type": "string" },
+    "prompt_version": { "type": "string" },
+    "understanding": {
+      "type": "object",
+      "properties": {
+        "incident_id": { "type": "string" },
+        "summary": { "type": "string" },
+        "language": { "type": "string" },
+        "category_candidate": { "type": ["string", "null"] },
+        "issue_candidate": { "type": ["string", "null"] },
+        "location_candidate": {
+          "type": "object",
+          "properties": {
+            "raw": { "type": "string" },
+            "normalized": { "type": ["string", "null"] }
+          },
+          "required": ["raw"]
+        },
+        "asset_candidate": {
+          "type": "object",
+          "properties": {
+            "raw": { "type": "string" },
+            "normalized": { "type": ["string", "null"] }
+          },
+          "required": ["raw"]
+        },
+        "people_or_occupancy": { "type": "array", "items": { "type": "string" } },
+        "urgency_cues": { "type": "array", "items": { "type": "string" } },
+        "environmental_cues": { "type": "array", "items": { "type": "string" } },
+        "extracted_facts": { "type": "array", "items": { "type": "string" } },
+        "missing_information": { "type": "array", "items": { "type": "string" } },
+        "confidence": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+      },
+      "required": ["incident_id", "summary", "language", "location_candidate", "asset_candidate"]
+    },
+    "created_at": { "type": "string", "format": "date-time" }
+  },
+  "required": ["id", "incident_id", "model_provider", "model_version", "project_id", "understanding", "created_at"]
+}

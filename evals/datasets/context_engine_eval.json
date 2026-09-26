@@ -1,0 +1,48 @@
+[
+  {
+    "eval_id": "ctx-eval-01",
+    "description": "Exact location and location-constrained asset resolution for Room 204 AC leakage",
+    "input_signal": "Room 204 ka AC leak kar raha hai",
+    "input_understanding": {
+      "location_candidate": {"raw": "Room 204"},
+      "asset_candidate": {"raw": "AC"},
+      "category_candidate": "HVAC"
+    },
+    "expected_resolutions": {
+      "location": {"status": "resolved", "target_id": "okf:location:room-204"},
+      "asset": {"status": "resolved", "target_id": "okf:asset:ac-204"}
+    },
+    "expected_relationships": [
+      {"subject": "okf:asset:ac-204", "rel": "LOCATED_IN", "object": "okf:location:room-204"}
+    ],
+    "expected_procedures": ["okf:procedure:ac-leakage"],
+    "expected_policies": ["okf:policy:maintenance-priority"]
+  },
+  {
+    "eval_id": "ctx-eval-02",
+    "description": "Unresolved location query for non-existent room",
+    "input_signal": "Room 999 main water leak hai",
+    "input_understanding": {
+      "location_candidate": {"raw": "Room 999"},
+      "asset_candidate": {"raw": "Pipe"},
+      "category_candidate": "Plumbing"
+    },
+    "expected_resolutions": {
+      "location": {"status": "unresolved", "target_id": null}
+    },
+    "expected_uncertainties_contains": "Unresolved location candidate: 'Room 999'"
+  },
+  {
+    "eval_id": "ctx-eval-03",
+    "description": "Ambiguous asset resolution when location is omitted",
+    "input_signal": "AC is not cooling",
+    "input_understanding": {
+      "location_candidate": {"raw": "Unspecified Location"},
+      "asset_candidate": {"raw": "AC"},
+      "category_candidate": "HVAC"
+    },
+    "expected_resolutions": {
+      "asset": {"status": "ambiguous", "target_id": null}
+    }
+  }
+]

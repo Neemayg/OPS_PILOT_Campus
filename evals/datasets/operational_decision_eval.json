@@ -1,0 +1,62 @@
+[
+  {
+    "eval_id": "dec-eval-01",
+    "description": "Room 204 AC leakage during lecture",
+    "raw_signal": "Room 204 ka AC leak kar raha hai",
+    "category_candidate": "HVAC",
+    "issue_candidate": "water leakage",
+    "urgency_cues": ["leakage_or_fluid_flow"],
+    "expected_routing": "HVAC",
+    "expected_priority": "HIGH",
+    "expected_requires_approval": true,
+    "expected_escalation": "SUPERVISOR"
+  },
+  {
+    "eval_id": "dec-eval-02",
+    "description": "Science Hall projector display flickering",
+    "raw_signal": "Projector display in Science Hall is flickering continuously",
+    "category_candidate": "AV_IT",
+    "issue_candidate": "display malfunction",
+    "urgency_cues": [],
+    "expected_routing": "AV_IT",
+    "expected_priority": "NORMAL",
+    "expected_requires_approval": false,
+    "expected_escalation": "NONE"
+  },
+  {
+    "eval_id": "dec-eval-03",
+    "description": "Basement 2 major water pipe burst",
+    "raw_signal": "Basement 2 main water pipe burst ho gaya hai",
+    "category_candidate": "Plumbing",
+    "issue_candidate": "water pipe burst",
+    "urgency_cues": ["leakage_or_fluid_flow", "explicit_urgency_keyword"],
+    "expected_routing": "Plumbing",
+    "expected_priority": "HIGH",
+    "expected_requires_approval": true,
+    "expected_escalation": "SUPERVISOR"
+  },
+  {
+    "eval_id": "dec-eval-04",
+    "description": "Block B main electrical sparks and power failure",
+    "raw_signal": "Block B main electrical sparks and emergency power failure",
+    "category_candidate": "Electrical",
+    "issue_candidate": "power disruption",
+    "urgency_cues": ["sparks"],
+    "expected_routing": "Electrical",
+    "expected_priority": "CRITICAL",
+    "expected_requires_approval": true,
+    "expected_escalation": "FACILITIES_MANAGER"
+  },
+  {
+    "eval_id": "dec-eval-05",
+    "description": "General office desk leg loose",
+    "raw_signal": "Staff Room 12 table leg is loose",
+    "category_candidate": "Facilities",
+    "issue_candidate": "furniture repair",
+    "urgency_cues": [],
+    "expected_routing": "General_Facilities",
+    "expected_priority": "NORMAL",
+    "expected_requires_approval": false,
+    "expected_escalation": "NONE"
+  }
+]

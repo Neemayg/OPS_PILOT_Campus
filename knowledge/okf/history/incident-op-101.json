@@ -1,0 +1,23 @@
+{
+  "id": "okf:history:op-101",
+  "type": "procedure",
+  "title": "Historical Incident Record OP-101 (Room 204 AC Filter Clog)",
+  "description": "Previous incident in Room 204 resolved by clearing clogged filter and drain hose",
+  "metadata": {
+    "historical_incident_id": "OP-101",
+    "resolution_summary": "Cleared condensate drain hose blockage and washed air filter.",
+    "resolved_at": "2025-11-20T14:30:00Z",
+    "aliases": ["op-101", "room 204 historical leak"]
+  },
+  "provenance": {
+    "source": "OpsPilot Historical Incident Archive",
+    "last_updated": "2025-11-20T15:00:00Z",
+    "author": "Arjun Sharma"
+  },
+  "relationships": [
+    {
+      "rel": "HISTORICAL_ASSET_EVENT",
+      "target_id": "okf:asset:ac-204"
+    }
+  ]
+}

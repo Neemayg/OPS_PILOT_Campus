@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenKnowledgeFormatItem",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^okf:[a-z0-9_-]+:[a-z0-9_-]+$"
+    },
+    "type": {
+      "type": "string",
+      "enum": ["location", "asset", "person", "procedure", "policy", "vendor"]
+    },
+    "title": {
+      "type": "string"
+    },
+    "description": {
+      "type": "string"
+    },
+    "metadata": {
+      "type": "object"
+    },
+    "provenance": {
+      "type": "object",
+      "properties": {
+        "source": { "type": "string" },
+        "last_updated": { "type": "string" },
+        "author": { "type": "string" }
+      },
+      "required": ["source", "last_updated"]
+    },
+    "relationships": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "rel": { "type": "string" },
+          "target_id": { "type": "string" }
+        },
+        "required": ["rel", "target_id"]
+      }
+    }
+  },
+  "required": ["id", "type", "title", "metadata", "provenance", "relationships"]
+}

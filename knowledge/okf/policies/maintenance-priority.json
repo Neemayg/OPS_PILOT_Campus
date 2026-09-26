@@ -1,0 +1,28 @@
+{
+  "id": "okf:policy:maintenance-priority",
+  "type": "policy",
+  "title": "Campus Incident Escalation and Maintenance Priority Policy (POL-OPS-02)",
+  "description": "Organizational governance rules establishing SLA response windows and priority classifications",
+  "metadata": {
+    "policy_code": "POL-OPS-02",
+    "rules": [
+      {
+        "condition": "Active water leakage near electrical equipment or occupied classroom during lectures",
+        "clause": "Escalate to HIGH priority; dispatch within 30 minutes."
+      },
+      {
+        "condition": "General comfort cooling degradation in non-critical room",
+        "clause": "Default to NORMAL priority; dispatch within 4 hours."
+      }
+    ],
+    "effective_from": "2025-01-01T00:00:00Z",
+    "effective_until": "2027-12-31T23:59:59Z",
+    "aliases": ["maintenance priority policy", "pol-ops-02", "escalation policy"]
+  },
+  "provenance": {
+    "source": "Campus Governance Council Directives",
+    "last_updated": "2025-01-01T00:00:00Z",
+    "author": "Campus Operations Board"
+  },
+  "relationships": []
+}

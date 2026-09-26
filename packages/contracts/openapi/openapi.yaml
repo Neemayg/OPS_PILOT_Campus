@@ -1,0 +1,422 @@
+openapi: 3.1.0
+info:
+  title: OpsPilot API
+  description: Canonical Backend API Contract for OpsPilot Operational Layer (Shared Boundary between Founder A & Founder B)
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+    description: Local Development Backend Server
+
+paths:
+  /health:
+    get:
+      summary: System Health Diagnostics
+      operationId: getSystemHealth
+      responses:
+        '200':
+          description: Operational health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/health:
+    get:
+      summary: API v1 Health Diagnostics
+      operationId: getApiV1Health
+      responses:
+        '200':
+          description: API v1 Health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/incidents:
+    post:
+      summary: Create New Operational Incident
+      description: Submits a raw operational signal and initializes an incident in canonical 'reported' state.
+      operationId: createIncident
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IncidentCreate'
+      responses:
+        '201':
+          description: Incident created successfully in canonical 'reported' state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentResponse'
+        '422':
+          description: Unprocessable Entity / Validation Error
+    get:
+      summary: List Operational Incidents
+      description: Returns a paginated list of operational incidents ordered by creation timestamp descending.
+      operationId: listIncidents
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 1
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Paginated incident collection
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentListResponse'
+
+  /api/v1/incidents/{id}:
+    get:
+      summary: Retrieve Incident by ID
+      description: Fetches an existing incident by its unique canonical identifier (e.g. OP-849204).
+      operationId: getIncidentById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^OP-[0-9]{4,12}$'
+      responses:
+        '200':
+          description: Incident details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentResponse'
+        '404':
+          description: Incident not found
+
+  /api/v1/incidents/{id}/understand:
+    post:
+      summary: Generate Gemini Structured Understanding (Slice B)
+      description: Analyzes the incident raw signal using Gemini capacity pool and produces a validated structured understanding.
+      operationId: understandIncident
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^OP-[0-9]{4,12}$'
+      responses:
+        '200':
+          description: Structured AI understanding payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncidentUnderstandingResponse'
+        '404':
+          description: Incident not found
+
+  /api/v1/incidents/{id}/context:
+    post:
+      summary: Assemble Operational Context Bundle (Slice C)
+      description: Reconstructs organizational context around an incident using OKF entity resolution, relationship traversal, SOPs, policies, and provenance.
+      operationId: assembleContext
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^OP-[0-9]{4,12}$'
+      responses:
+        '200':
+          description: Operational context bundle response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationalContextResponse'
+        '404':
+          description: Incident not found
+
+  /api/v1/incidents/{id}/decision:
+    post:
+      summary: Evaluate Laya Operational Decision (Slice D)
+      description: Evaluates typed operational decisions (Priority: score, Routing: choice, Approval: noul, Escalation: choice) over incident understanding and operational context.
+      operationId: evaluateDecision
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^OP-[0-9]{4,12}$'
+      responses:
+        '200':
+          description: Typed decision recommendation response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationalDecisionResponse'
+        '422':
+          description: Prerequisite missing (Gemini understanding or context bundle missing)
+        '404':
+          description: Incident not found
+    get:
+      summary: Retrieve Latest Operational Decision
+      description: Fetches the latest stored decision recommendation for the specified incident.
+      operationId: getLatestDecision
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^OP-[0-9]{4,12}$'
+      responses:
+        '200':
+          description: Stored decision recommendation response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationalDecisionResponse'
+        '404':
+          description: No operational decision found for incident ID
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required:
+        - status
+        - service
+        - version
+        - timestamp
+        - environment
+        - database
+        - laya
+        - gemini_pool
+      properties:
+        status:
+          type: string
+        service:
+          type: string
+        version:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        environment:
+          type: string
+        database:
+          type: object
+        laya:
+          type: object
+        gemini_pool:
+          type: object
+
+    IncidentCreate:
+      type: object
+      required:
+        - raw_signal
+      properties:
+        raw_signal:
+          type: string
+          minLength: 3
+          example: "Room 204 ka AC leak kar raha hai"
+        reporter_id:
+          type: string
+          nullable: true
+          example: "user-102"
+        location_id:
+          type: string
+          nullable: true
+          example: "room-204"
+        asset_id:
+          type: string
+          nullable: true
+          example: "ac-204"
+      additionalProperties: false
+
+    IncidentResponse:
+      type: object
+      required:
+        - id
+        - raw_signal
+        - status
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          example: "OP-849204"
+        raw_signal:
+          type: string
+          example: "Room 204 ka AC leak kar raha hai"
+        reporter_id:
+          type: string
+          nullable: true
+        location_id:
+          type: string
+          nullable: true
+        asset_id:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum: ["reported", "triaged", "contextualized", "assigned", "in_progress", "verified", "resolved", "closed"]
+          example: "reported"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    IncidentListResponse:
+      type: object
+      required:
+        - items
+        - total
+        - page
+        - size
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IncidentResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        size:
+          type: integer
+
+    IncidentUnderstandingResponse:
+      type: object
+      required:
+        - id
+        - incident_id
+        - model_provider
+        - model_version
+        - project_id
+        - prompt_version
+        - understanding
+        - created_at
+      properties:
+        id:
+          type: string
+        incident_id:
+          type: string
+        model_provider:
+          type: string
+        model_version:
+          type: string
+        project_id:
+          type: string
+        prompt_version:
+          type: string
+        understanding:
+          type: object
+        created_at:
+          type: string
+
+    OperationalContextResponse:
+      type: object
+      required:
+        - id
+        - incident_id
+        - context_version
+        - knowledge_version
+        - context
+        - created_at
+      properties:
+        id:
+          type: string
+        incident_id:
+          type: string
+        context_version:
+          type: string
+        knowledge_version:
+          type: string
+        context:
+          type: object
+        created_at:
+          type: string
+
+    OperationalDecisionRecommendation:
+      type: object
+      required:
+        - decision_id
+        - recommended_priority
+        - recommended_routing
+        - requires_approval
+        - escalation_level
+        - confidence
+        - reasoning
+      properties:
+        decision_id:
+          type: string
+          example: "dec-laya-99a01"
+        recommended_priority:
+          type: string
+          enum: ["LOW", "NORMAL", "HIGH", "CRITICAL"]
+          example: "HIGH"
+        recommended_routing:
+          type: string
+          enum: ["HVAC", "Electrical", "Plumbing", "AV_IT", "General_Facilities"]
+          example: "HVAC"
+        requires_approval:
+          type: boolean
+          example: true
+        escalation_level:
+          type: string
+          enum: ["NONE", "SUPERVISOR", "FACILITIES_MANAGER", "EMERGENCY"]
+          example: "SUPERVISOR"
+        confidence:
+          type: number
+          minimum: 0.0
+          maximum: 1.0
+          example: 0.94
+        reasoning:
+          type: string
+
+    OperationalDecisionResponse:
+      type: object
+      required:
+        - id
+        - incident_id
+        - context_id
+        - model_provider
+        - model_version
+        - preset_version
+        - recommendation
+        - created_at
+      properties:
+        id:
+          type: string
+          example: "dec-7f8910"
+        incident_id:
+          type: string
+          example: "OP-849204"
+        context_id:
+          type: string
+          example: "ctx-7f89103a"
+        model_provider:
+          type: string
+          example: "laya_decision_engine"
+        model_version:
+          type: string
+          example: "laya-v1.0"
+        preset_version:
+          type: string
+          example: "v1.0"
+        recommendation:
+          $ref: '#/components/schemas/OperationalDecisionRecommendation'
+        created_at:
+          type: string
+          format: date-time

@@ -1,0 +1,22 @@
+{
+  "id": "okf:asset:proj-sh01",
+  "type": "asset",
+  "title": "Science Hall Ceiling Projector",
+  "description": "Laser Projector 4K mounted in Science Hall",
+  "metadata": {
+    "brand": "Epson",
+    "model": "EB-L730U",
+    "aliases": ["projector", "science hall projector", "proj-sh01"]
+  },
+  "provenance": {
+    "source": "AV Asset Inventory",
+    "last_updated": "2026-02-01T11:30:00Z",
+    "author": "IT Department"
+  },
+  "relationships": [
+    {
+      "rel": "LOCATED_IN",
+      "target_id": "okf:location:science-hall"
+    }
+  ]
+}

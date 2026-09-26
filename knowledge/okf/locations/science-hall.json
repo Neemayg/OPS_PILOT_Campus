@@ -1,0 +1,20 @@
+{
+  "id": "okf:location:science-hall",
+  "type": "location",
+  "title": "Science Hall",
+  "description": "Main Auditorium and Lecture Theater in Science Block B",
+  "metadata": {
+    "aliases": ["science hall", "sc hall", "auditorium b"]
+  },
+  "provenance": {
+    "source": "Campus Space Allocation Registry",
+    "last_updated": "2026-01-12T10:00:00Z",
+    "author": "Facilities Office"
+  },
+  "relationships": [
+    {
+      "rel": "LOCATED_IN",
+      "target_id": "okf:location:block-b"
+    }
+  ]
+}
