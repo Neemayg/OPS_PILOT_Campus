@@ -208,8 +208,8 @@ export function OperationalStory() {
                   <span className="text-xs font-mono text-[var(--color-content-secondary)]">10:41 AM</span>
                 </div>
                 <div className="flex items-center gap-4 p-4 bg-[var(--color-soft-surface)] rounded border border-[var(--color-border)]">
-                  <div className="w-16 h-16 bg-[var(--color-border)] rounded animate-pulse flex items-center justify-center">
-                    <Shield className="w-6 h-6 text-[var(--color-content-secondary)]" />
+                  <div className="w-16 h-16 bg-[var(--color-border)] rounded overflow-hidden flex-shrink-0">
+                    <img src="/ac-drain-evidence.jpg" alt="Drain line cleared" className="w-full h-full object-cover" />
                   </div>
                   <div>
                     <p className="text-sm font-medium text-[var(--color-content-primary)]">Drain line cleared.jpg</p>
