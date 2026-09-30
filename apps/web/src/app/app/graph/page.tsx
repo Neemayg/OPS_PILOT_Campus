@@ -110,12 +110,12 @@ export default function OperationalGraphPage() {
       type: "Incident",
       label: activeIncident.id,
       subLabel: signalText.slice(0, 28) + (signalText.length > 28 ? "…" : ""),
-      x: 0,
-      y: 0,
+      x: 50,
+      y: 180,
       dataRef: activeIncident,
     })
 
-    // 2. Location node (from context, incident, or resolved campus location)
+    // 2. Location node
     const locId = activeContext?.location?.id || activeIncident.location_id || "LOC-ROOM-204"
     const locName = activeContext?.location?.name || (activeIncident.location_id ? `Location ${activeIncident.location_id}` : "Science Building R-204")
     const locBldg = activeContext?.location?.building || "Main Campus Zone"
@@ -125,12 +125,12 @@ export default function OperationalGraphPage() {
       type: "Location",
       label: locName,
       subLabel: locBldg,
-      x: 300,
-      y: -100,
+      x: 380,
+      y: 50,
       dataRef: activeContext?.location || { id: locId, name: locName, building: locBldg },
     })
 
-    // 3. Asset node (from context, incident, or resolved asset)
+    // 3. Asset node
     const astId = activeContext?.asset?.id || activeIncident.asset_id || "AST-HVAC-204"
     const astName = activeContext?.asset?.name || (activeIncident.asset_id ? `Asset ${activeIncident.asset_id}` : "HVAC Unit 204")
     const astType = activeContext?.asset?.asset_type || "Mechanical Equipment"
@@ -140,12 +140,12 @@ export default function OperationalGraphPage() {
       type: "Asset",
       label: astName,
       subLabel: astType,
-      x: 300,
-      y: 100,
+      x: 380,
+      y: 310,
       dataRef: activeContext?.asset || { id: astId, name: astName, asset_type: astType },
     })
 
-    // 4. Task node (from activeTask or generated operational task)
+    // 4. Task node
     const taskId = activeTask?.id || `TSK-${activeIncident.id.replace("OP-", "")}`
     const taskTitle = activeTask?.title || `Operational Task for ${activeIncident.id}`
     const taskStatus = activeTask?.status || (activeIncident.status === "resolved" ? "verified" : "in_progress")
@@ -155,8 +155,8 @@ export default function OperationalGraphPage() {
       type: "Task",
       label: taskId,
       subLabel: taskTitle.slice(0, 28) + (taskTitle.length > 28 ? "…" : ""),
-      x: 600,
-      y: 0,
+      x: 710,
+      y: 180,
       dataRef: activeTask || { id: taskId, title: taskTitle, status: taskStatus, incident_id: activeIncident.id },
     })
 
@@ -169,8 +169,8 @@ export default function OperationalGraphPage() {
       type: "Person",
       label: techName,
       subLabel: "HVAC Technician",
-      x: 900,
-      y: -100,
+      x: 1040,
+      y: 50,
       dataRef: { id: techId, name: techName, role: "Technician" },
     })
 
@@ -183,8 +183,8 @@ export default function OperationalGraphPage() {
       type: "Outcome",
       label: outResult,
       subLabel: outSummary,
-      x: 900,
-      y: 100,
+      x: 1040,
+      y: 310,
       dataRef: activeOutcome || { resolution_type: outResult, summary: outSummary },
     })
   }

@@ -266,11 +266,22 @@ export default function AppOverview() {
                 </div>
               </div>
             </div>
-            <Button className="shrink-0" asChild>
-              <Link href={`/app/incidents/${activeIncident.id}`}>
-                Open Incident <ArrowRight className="ml-2 h-4 w-4" />
-              </Link>
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={(e) => handleDismissIncident(activeIncident.id, e)}
+                className="text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
+                title="Remove this incident from feed"
+              >
+                <Trash2 className="h-4 w-4 mr-1.5" /> Remove
+              </Button>
+              <Button className="shrink-0" asChild>
+                <Link href={`/app/incidents/${activeIncident.id}`}>
+                  Open Incident <ArrowRight className="ml-2 h-4 w-4" />
+                </Link>
+              </Button>
+            </div>
           </Card>
         ) : (
           <Card className="p-6 border-border shadow-sm flex items-center justify-center text-content-secondary text-small bg-surface/50">
