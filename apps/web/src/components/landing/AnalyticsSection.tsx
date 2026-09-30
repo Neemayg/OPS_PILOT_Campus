@@ -14,11 +14,11 @@ export function AnalyticsSection() {
   ];
 
   return (
-    <section className="py-32 bg-[var(--color-surface)] border-t border-[var(--color-border-color)]">
+    <section className="py-32 bg-[var(--color-surface)] border-t border-[var(--color-border)]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         
         <div className="mb-16">
-          <h2 className="text-4xl font-semibold text-[var(--color-primary)] tracking-tight">
+          <h2 className="text-4xl font-semibold text-[var(--color-content-primary)] tracking-tight">
             Measure the operation, not just the ticket.
           </h2>
         </div>
@@ -31,7 +31,7 @@ export function AnalyticsSection() {
               whileInView={{ opacity: 1, scale: 1 }}
               viewport={{ once: true }}
               transition={{ duration: 0.4, delay: i * 0.1 }}
-              className="px-4 py-2 bg-[var(--color-soft-surface)] border border-[var(--color-border-color)] rounded-full text-xs font-mono font-semibold tracking-wider text-[var(--color-secondary)]"
+              className="px-4 py-2 bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-full text-xs font-mono font-semibold tracking-wider text-[var(--color-content-secondary)]"
             >
               {metric}
             </motion.div>

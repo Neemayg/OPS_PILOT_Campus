@@ -5,13 +5,13 @@ import { Monitor, Smartphone, Terminal } from "lucide-react";
 
 export function ProductSurfaces() {
   return (
-    <section className="py-32 bg-[var(--color-background)] border-t border-[var(--color-border-color)]">
+    <section className="py-32 bg-[var(--color-canvas)] border-t border-[var(--color-border)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         <div className="text-center mb-24">
-          <h2 className="text-4xl font-semibold text-[var(--color-primary)] tracking-tight">
+          <h2 className="text-4xl font-semibold text-[var(--color-content-primary)] tracking-tight">
             One operational system.<br/>
-            <span className="text-[var(--color-secondary)]">Three ways to work.</span>
+            <span className="text-[var(--color-content-secondary)]">Three ways to work.</span>
           </h2>
         </div>
 
@@ -23,33 +23,33 @@ export function ProductSurfaces() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="lg:col-span-8 bg-[var(--color-surface)] border border-[var(--color-border-color)] rounded-2xl p-8 flex flex-col justify-between"
+            className="lg:col-span-8 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-8 flex flex-col justify-between"
           >
             <div className="mb-12">
               <div className="flex items-center gap-3 mb-2">
-                <Monitor className="w-5 h-5 text-[var(--color-primary)]" />
-                <h3 className="text-lg font-semibold text-[var(--color-primary)]">WEB</h3>
+                <Monitor className="w-5 h-5 text-[var(--color-content-primary)]" />
+                <h3 className="text-lg font-semibold text-[var(--color-content-primary)]">WEB</h3>
               </div>
-              <p className="text-sm text-[var(--color-secondary)]">Supervisor operations surface</p>
+              <p className="text-sm text-[var(--color-content-secondary)]">Supervisor operations surface</p>
             </div>
             
-            <div className="w-full bg-[var(--color-soft-surface)] rounded-xl border border-[var(--color-border-color)] p-4 shadow-inner">
+            <div className="w-full bg-[var(--color-soft-surface)] rounded-xl border border-[var(--color-border)] p-4 shadow-inner">
               {/* Mock Web Interface */}
-              <div className="flex justify-between items-center border-b border-[var(--color-border-color)] pb-4 mb-4">
+              <div className="flex justify-between items-center border-b border-[var(--color-border)] pb-4 mb-4">
                 <div className="font-mono text-xs font-semibold">OPSPILOT COMMAND CENTER</div>
                 <div className="flex gap-2">
                   <div className="w-2 h-2 rounded-full bg-[var(--color-error)]"></div>
                   <div className="w-2 h-2 rounded-full bg-[var(--color-warning)]"></div>
-                  <div className="w-2 h-2 rounded-full bg-[var(--color-soft-green)]"></div>
+                  <div className="w-2 h-2 rounded-full bg-[var(--color-brand-green-soft)]"></div>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-4">
-                <div className="col-span-1 border border-[var(--color-border-color)] rounded bg-white p-3 h-32">
+                <div className="col-span-1 border border-[var(--color-border)] rounded bg-white p-3 h-32">
                   <div className="w-1/2 h-2 bg-gray-200 rounded mb-2"></div>
                   <div className="w-full h-1 bg-gray-100 rounded mb-1"></div>
                   <div className="w-3/4 h-1 bg-gray-100 rounded"></div>
                 </div>
-                <div className="col-span-2 border border-[var(--color-border-color)] rounded bg-white p-3 h-32 flex flex-col justify-between">
+                <div className="col-span-2 border border-[var(--color-border)] rounded bg-white p-3 h-32 flex flex-col justify-between">
                   <div>
                     <div className="w-1/3 h-2 bg-gray-200 rounded mb-4"></div>
                     <div className="flex gap-2">
@@ -71,7 +71,7 @@ export function ProductSurfaces() {
               whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
               transition={{ duration: 0.6, delay: 0.2 }}
-              className="bg-[var(--color-primary)] text-white rounded-2xl p-8 flex flex-col justify-between"
+              className="bg-[var(--color-content-primary)] text-white rounded-2xl p-8 flex flex-col justify-between"
             >
               <div className="mb-8">
                 <div className="flex items-center gap-3 mb-2">
@@ -106,7 +106,7 @@ export function ProductSurfaces() {
                 <p className="text-xs text-gray-500 font-sans">Power-user / operator control plane</p>
               </div>
               
-              <div className="text-xs text-[var(--color-soft-green)] leading-relaxed opacity-80">
+              <div className="text-xs text-[var(--color-brand-green-soft)] leading-relaxed opacity-80">
                 <span className="text-gray-500">$</span> opspilot replay OP-2048<br/>
                 <br/>
                 <span className="text-gray-400">09:14</span> SIGNAL_RECEIVED<br/>

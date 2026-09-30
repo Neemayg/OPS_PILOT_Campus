@@ -23,11 +23,11 @@ export function GovernanceSection() {
   ];
 
   return (
-    <section className="py-32 bg-[var(--color-surface)] border-t border-[var(--color-border-color)]">
+    <section className="py-32 bg-[var(--color-surface)] border-t border-[var(--color-border)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         <div className="mb-20">
-          <h2 className="text-4xl font-semibold text-[var(--color-primary)] tracking-tight">
+          <h2 className="text-4xl font-semibold text-[var(--color-content-primary)] tracking-tight">
             Intelligence without losing control.
           </h2>
         </div>
@@ -41,19 +41,19 @@ export function GovernanceSection() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.5, delay: i * 0.1 }}
-                className="border-t-2 border-[var(--color-primary)] pt-4"
+                className="border-t-2 border-[var(--color-content-primary)] pt-4"
               >
-                <h4 className="text-xs font-mono font-bold tracking-wider text-[var(--color-primary)] mb-2">
+                <h4 className="text-xs font-mono font-bold tracking-wider text-[var(--color-content-primary)] mb-2">
                   {p.title}
                 </h4>
-                <p className="text-sm text-[var(--color-secondary)] leading-relaxed">
+                <p className="text-sm text-[var(--color-content-secondary)] leading-relaxed">
                   {p.description}
                 </p>
               </motion.div>
             ))}
           </div>
 
-          <div className="flex flex-col justify-center gap-4 text-xs font-mono font-medium text-[var(--color-muted)]">
+          <div className="flex flex-col justify-center gap-4 text-xs font-mono font-medium text-[var(--color-content-secondary)]">
             <SequenceItem text="UNDERSTAND" />
             <SequenceItem text="DECIDE" />
             <SequenceItem text="POLICY" highlight />
@@ -71,7 +71,7 @@ export function GovernanceSection() {
 
 function SequenceItem({ text, highlight = false }: { text: string; highlight?: boolean }) {
   return (
-    <div className={`px-4 py-2 border ${highlight ? 'border-[var(--color-primary)] text-[var(--color-primary)] bg-[var(--color-soft-surface)]' : 'border-[var(--color-border-color)]'} rounded max-w-xs text-center`}>
+    <div className={`px-4 py-2 border ${highlight ? 'border-[var(--color-content-primary)] text-[var(--color-content-primary)] bg-[var(--color-soft-surface)]' : 'border-[var(--color-border)]'} rounded max-w-xs text-center`}>
       {text}
     </div>
   );

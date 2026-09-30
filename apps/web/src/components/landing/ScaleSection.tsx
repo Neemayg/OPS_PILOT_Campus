@@ -15,13 +15,13 @@ export function ScaleSection() {
   ];
 
   return (
-    <section className="py-32 bg-[var(--color-background)] border-t border-[var(--color-border-color)]">
+    <section className="py-32 bg-[var(--color-canvas)] border-t border-[var(--color-border)]">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         
         <div className="mb-20">
-          <h2 className="text-4xl font-semibold text-[var(--color-primary)] tracking-tight">
+          <h2 className="text-4xl font-semibold text-[var(--color-content-primary)] tracking-tight">
             Built for one campus.<br/>
-            <span className="text-[var(--color-secondary)]">Designed for the physical world.</span>
+            <span className="text-[var(--color-content-secondary)]">Designed for the physical world.</span>
           </h2>
         </div>
 
@@ -33,7 +33,7 @@ export function ScaleSection() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.4, delay: i * 0.1 }}
-                className={`text-xl font-medium ${i === 0 ? 'text-[var(--color-primary)] font-semibold' : 'text-[var(--color-muted)]'}`}
+                className={`text-xl font-medium ${i === 0 ? 'text-[var(--color-content-primary)] font-semibold' : 'text-[var(--color-content-secondary)]'}`}
               >
                 {ind}
               </motion.div>
@@ -44,7 +44,7 @@ export function ScaleSection() {
                   viewport={{ once: true }}
                   transition={{ duration: 0.4, delay: i * 0.1 + 0.1 }}
                 >
-                  <ArrowDown className="w-4 h-4 text-[var(--color-border-color)] my-2" />
+                  <ArrowDown className="w-4 h-4 text-[var(--color-border)] my-2" />
                 </motion.div>
               )}
             </motion.div>
@@ -56,7 +56,7 @@ export function ScaleSection() {
           whileInView={{ opacity: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.8 }}
-          className="max-w-2xl mx-auto text-lg text-[var(--color-secondary)]"
+          className="max-w-2xl mx-auto text-lg text-[var(--color-content-secondary)]"
         >
           The operating model stays the same: signals, context, decisions, actions, evidence, outcomes, memory.
         </motion.div>
