@@ -32,8 +32,8 @@ export default function LandingPage() {
               <Link href="#how-it-works" className="text-sm font-medium text-[var(--color-secondary)] hover:text-[var(--color-primary)] transition-colors">How It Works</Link>
               <Link href="#platform" className="text-sm font-medium text-[var(--color-secondary)] hover:text-[var(--color-primary)] transition-colors">Platform</Link>
               <Link href="#technology" className="text-sm font-medium text-[var(--color-secondary)] hover:text-[var(--color-primary)] transition-colors">Technology</Link>
-              <Link href="/demo" className="text-sm font-medium bg-[var(--color-primary)] text-white px-4 py-2 rounded-md hover:bg-black transition-colors">
-                Demo
+              <Link href="/app" className="text-sm font-medium bg-[var(--color-primary)] text-white px-4 py-2 rounded-md hover:bg-black transition-colors">
+                Launch App
               </Link>
             </div>
 
@@ -80,7 +80,7 @@ export default function LandingPage() {
               transition={{ duration: 0.5, delay: 0.6 }}
               className="flex flex-col sm:flex-row gap-4 pt-4"
             >
-              <Link href="#action" className="inline-flex items-center justify-center px-6 py-3 border border-transparent text-sm font-medium rounded-md text-white bg-[var(--color-primary)] hover:bg-black transition-colors">
+              <Link href="/app" className="inline-flex items-center justify-center px-6 py-3 border border-transparent text-sm font-medium rounded-md text-white bg-[var(--color-primary)] hover:bg-black transition-colors">
                 See OpsPilot in Action
               </Link>
               <Link href="#platform" className="inline-flex items-center justify-center px-6 py-3 border border-[var(--color-border-color)] text-sm font-medium rounded-md text-[var(--color-primary)] bg-[var(--color-surface)] hover:bg-[var(--color-soft-surface)] transition-colors">

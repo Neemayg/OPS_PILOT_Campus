@@ -55,7 +55,7 @@ export function FinalCTA() {
           </p>
 
           <div className="flex flex-col sm:flex-row justify-center gap-4">
-            <Link href="/demo" className="inline-flex items-center justify-center px-8 py-4 border border-transparent text-base font-medium rounded-md text-[var(--color-brand-dark)] bg-white hover:bg-gray-100 transition-colors">
+            <Link href="/app" className="inline-flex items-center justify-center px-8 py-4 border border-transparent text-base font-medium rounded-md text-[var(--color-brand-dark)] bg-white hover:bg-gray-100 transition-colors">
               See OpsPilot in Action
             </Link>
             <Link href="#platform" className="inline-flex items-center justify-center px-8 py-4 border border-white/20 text-base font-medium rounded-md text-white bg-transparent hover:bg-white/5 transition-colors">
@@ -90,7 +90,7 @@ export function Footer() {
             <Link href="#how-it-works" className="hover:text-[var(--color-primary)] transition-colors">How It Works</Link>
             <Link href="#platform" className="hover:text-[var(--color-primary)] transition-colors">Platform</Link>
             <Link href="#technology" className="hover:text-[var(--color-primary)] transition-colors">Technology</Link>
-            <Link href="/demo" className="hover:text-[var(--color-primary)] transition-colors">Demo</Link>
+            <Link href="/app" className="hover:text-[var(--color-primary)] transition-colors">Launch App</Link>
             <Link href="#architecture" className="hover:text-[var(--color-primary)] transition-colors">Architecture</Link>
           </div>
 
