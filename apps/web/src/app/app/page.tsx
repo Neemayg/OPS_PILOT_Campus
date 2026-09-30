@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import {
   AlertTriangle, Clock, ArrowRight, Layers,
   CheckCircle, RefreshCcw, Loader2, RefreshCw, Activity,
+  Trash2, Eye, EyeOff, RotateCcw
 } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useState, useCallback } from "react"
@@ -85,8 +86,37 @@ export default function AppOverview() {
 
   const isInsufficient = metrics?.availability === "insufficient_data"
 
-  // Find first active incident for "Attention Required" card
-  const activeIncident = incidents.find(i =>
+  // State for dismissed/removed incident IDs
+  const [dismissedIds, setDismissedIds] = useState<string[]>([])
+  const [showDismissed, setShowDismissed] = useState(false)
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("opspilot_dismissed_incidents")
+      if (saved) setDismissedIds(JSON.parse(saved))
+    } catch { /* storage fallback */ }
+  }, [])
+
+  const handleDismissIncident = (id: string, e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const updated = [...dismissedIds, id]
+    setDismissedIds(updated)
+    try { localStorage.setItem("opspilot_dismissed_incidents", JSON.stringify(updated)) } catch {}
+  }
+
+  const handleRestoreIncident = (id: string, e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const updated = dismissedIds.filter(i => i !== id)
+    setDismissedIds(updated)
+    try { localStorage.setItem("opspilot_dismissed_incidents", JSON.stringify(updated)) } catch {}
+  }
+
+  const visibleIncidents = incidents.filter(i => showDismissed || !dismissedIds.includes(i.id))
+
+  // Find first active incident for "Attention Required" card (excluding dismissed unless toggled)
+  const activeIncident = visibleIncidents.find(i =>
     !["RESOLVED", "CLOSED"].includes(i.status)
   ) || null
 
@@ -253,36 +283,78 @@ export default function AppOverview() {
       <div className="grid md:grid-cols-2 gap-6">
         <div className="space-y-6">
           <Card className="shadow-none border-border">
-            <div className="p-6 pb-4 border-b border-border">
+            <div className="p-6 pb-4 border-b border-border flex items-center justify-between">
               <h3 className="font-semibold">Recent Incidents</h3>
+              {dismissedIds.length > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowDismissed(!showDismissed)}
+                  className="text-xs text-content-muted hover:text-content-primary h-7 px-2"
+                >
+                  {showDismissed ? <EyeOff className="h-3.5 w-3.5 mr-1" /> : <Eye className="h-3.5 w-3.5 mr-1" />}
+                  {showDismissed ? "Hide Removed" : `${dismissedIds.length} Hidden`}
+                </Button>
+              )}
             </div>
             <CardContent className="p-0">
               {loading ? (
                 <div className="p-6 flex justify-center">
                   <Loader2 className="h-5 w-5 animate-spin text-content-muted" />
                 </div>
-              ) : incidents.length === 0 ? (
+              ) : visibleIncidents.length === 0 ? (
                 <p className="p-6 text-small text-content-muted">
-                  No incidents. Run <code className="font-mono bg-surface px-1 rounded">opspilot demo</code>.
+                  {dismissedIds.length > 0 && !showDismissed
+                    ? "All recent incidents removed from view."
+                    : "No incidents. Run opspilot demo."}
                 </p>
               ) : (
                 <ul className="divide-y divide-border">
-                  {incidents.slice(0, 4).map(inc => (
-                    <li key={inc.id} className="p-4 px-6 flex items-center justify-between text-small gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Layers className="h-4 w-4 text-content-muted shrink-0" />
-                        <div className="min-w-0">
-                          <Link href={`/app/incidents/${inc.id}`} className="font-mono text-content-secondary hover:text-content-primary">
-                            {inc.id}
-                          </Link>
-                          <p className="text-content-muted truncate">{(inc.signal || inc.raw_signal || "").slice(0, 40)}…</p>
+                  {visibleIncidents.slice(0, 6).map(inc => {
+                    const isRemoved = dismissedIds.includes(inc.id)
+                    return (
+                      <li key={inc.id} className={`p-4 px-6 flex items-center justify-between text-small gap-3 ${isRemoved ? "opacity-60 bg-surface/30" : ""}`}>
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          <Layers className="h-4 w-4 text-content-muted shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <Link href={`/app/incidents/${inc.id}`} className="font-mono text-content-secondary hover:text-content-primary">
+                                {inc.id}
+                              </Link>
+                              {isRemoved && <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-gray-200 text-gray-700">Removed</span>}
+                            </div>
+                            <p className="text-content-muted truncate">{(inc.signal || inc.raw_signal || "").slice(0, 40)}…</p>
+                          </div>
                         </div>
-                      </div>
-                      <span className={`text-xs px-2 py-0.5 rounded-full shrink-0 ${statusColor(inc.status)}`}>
-                        {inc.status.replace(/_/g, " ")}
-                      </span>
-                    </li>
-                  ))}
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`text-xs px-2 py-0.5 rounded-full ${statusColor(inc.status)}`}>
+                            {inc.status.replace(/_/g, " ")}
+                          </span>
+                          {isRemoved ? (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-content-muted hover:text-brand-green"
+                              onClick={(e) => handleRestoreIncident(inc.id, e)}
+                              title="Restore to feed"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </Button>
+                          ) : (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-content-muted hover:text-red-500"
+                              onClick={(e) => handleDismissIncident(inc.id, e)}
+                              title="Remove from feed"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               )}
             </CardContent>

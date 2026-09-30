@@ -189,13 +189,44 @@ export default function OperationalGraphPage() {
     })
   }
 
-  // Construct Edges between existing nodes
+  // Construct Edges with relation types between nodes
   const edges = [
-    { from: activeIncident ? `inc-${activeIncident.id}` : "", to: activeIncident ? `loc-${activeIncident.id}` : "" },
-    { from: activeIncident ? `inc-${activeIncident.id}` : "", to: activeIncident ? `ast-${activeIncident.id}` : "" },
-    { from: activeIncident ? `inc-${activeIncident.id}` : "", to: nodes.find(n => n.type === "Task")?.id || "" },
-    { from: nodes.find(n => n.type === "Task")?.id || "", to: nodes.find(n => n.type === "Person")?.id || "" },
-    { from: nodes.find(n => n.type === "Task")?.id || "", to: nodes.find(n => n.type === "Outcome")?.id || "" },
+    {
+      from: activeIncident ? `inc-${activeIncident.id}` : "",
+      to: activeIncident ? `loc-${activeIncident.id}` : "",
+      label: "LOCATED_AT",
+      color: "#6366f1", // indigo
+    },
+    {
+      from: activeIncident ? `inc-${activeIncident.id}` : "",
+      to: activeIncident ? `ast-${activeIncident.id}` : "",
+      label: "AFFECTS_ASSET",
+      color: "#f59e0b", // amber
+    },
+    {
+      from: activeIncident ? `loc-${activeIncident.id}` : "",
+      to: activeIncident ? `ast-${activeIncident.id}` : "",
+      label: "HOUSES",
+      color: "#8b5cf6", // purple
+    },
+    {
+      from: activeIncident ? `inc-${activeIncident.id}` : "",
+      to: nodes.find(n => n.type === "Task")?.id || "",
+      label: "TRIGGERS_TASK",
+      color: "#10b981", // emerald
+    },
+    {
+      from: nodes.find(n => n.type === "Task")?.id || "",
+      to: nodes.find(n => n.type === "Person")?.id || "",
+      label: "ASSIGNED_TO",
+      color: "#06b6d4", // cyan
+    },
+    {
+      from: nodes.find(n => n.type === "Task")?.id || "",
+      to: nodes.find(n => n.type === "Outcome")?.id || "",
+      label: "PRODUCES_OUTCOME",
+      color: "#22c55e", // green
+    },
   ].filter(e => e.from && e.to && nodes.some(n => n.id === e.from) && nodes.some(n => n.id === e.to))
 
   // Viewport interactions
@@ -295,29 +326,98 @@ export default function OperationalGraphPage() {
             className="absolute origin-top-left transition-transform duration-75"
             style={{ transform: `translate(${position.x}px, ${position.y}px) scale(${scale})` }}
           >
-            {/* SVG Edges */}
-            <svg className="absolute inset-0 overflow-visible pointer-events-none" style={{ width: 0, height: 0 }}>
+            {/* SVG Edges & Connecting Lines */}
+            <svg className="absolute inset-0 overflow-visible pointer-events-none z-0" style={{ width: 2000, height: 2000 }}>
+              <defs>
+                <marker id="arrow-head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b" />
+                </marker>
+                <marker id="arrow-head-active" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="#10b981" />
+                </marker>
+              </defs>
+
               {edges.map((e, i) => {
                 const from = nodes.find(n => n.id === e.from)
                 const to = nodes.find(n => n.id === e.to)
                 if (!from || !to) return null
 
-                const startX = from.x + NODE_WIDTH
-                const startY = from.y + NODE_HEIGHT / 2
-                const endX = to.x
-                const endY = to.y + NODE_HEIGHT / 2
+                // Determine anchor connection points
+                const isVerticalOffset = Math.abs(from.x - to.x) < 50
+                const startX = isVerticalOffset ? from.x + NODE_WIDTH / 2 : (from.x < to.x ? from.x + NODE_WIDTH : from.x)
+                const startY = isVerticalOffset ? (from.y < to.y ? from.y + NODE_HEIGHT : from.y) : from.y + NODE_HEIGHT / 2
+                const endX = isVerticalOffset ? to.x + NODE_WIDTH / 2 : (from.x < to.x ? to.x : to.x + NODE_WIDTH)
+                const endY = isVerticalOffset ? (from.y < to.y ? to.y : to.y + NODE_HEIGHT) : to.y + NODE_HEIGHT / 2
+
+                const dx = Math.abs(endX - startX) / 2
+                const dy = Math.abs(endY - startY) / 2
+                const pathD = isVerticalOffset
+                  ? `M ${startX} ${startY} C ${startX} ${startY + (from.y < to.y ? dy : -dy)}, ${endX} ${endY + (from.y < to.y ? -dy : dy)}, ${endX} ${endY}`
+                  : `M ${startX} ${startY} C ${startX + (from.x < to.x ? dx : -dx)} ${startY}, ${endX + (from.x < to.x ? -dx : dx)} ${endY}, ${endX} ${endY}`
+
+                const midX = (startX + endX) / 2
+                const midY = (startY + endY) / 2
+                const isSelected = selectedNode?.id === from.id || selectedNode?.id === to.id
 
                 return (
-                  <path 
-                    key={i} 
-                    d={`M ${startX} ${startY} C ${startX + 50} ${startY}, ${endX - 50} ${endY}, ${endX} ${endY}`} 
-                    fill="none" 
-                    stroke="var(--border)" 
-                    strokeWidth="2" 
-                  />
+                  <g key={i}>
+                    {/* Glowing background line for selected */}
+                    {isSelected && (
+                      <path
+                        d={pathD}
+                        fill="none"
+                        stroke="#10b981"
+                        strokeWidth="5"
+                        strokeOpacity="0.3"
+                      />
+                    )}
+                    {/* Main connecting line */}
+                    <path
+                      d={pathD}
+                      fill="none"
+                      stroke={isSelected ? "#10b981" : (e.color || "#64748b")}
+                      strokeWidth={isSelected ? "2.5" : "2"}
+                      strokeDasharray={isSelected ? "none" : "none"}
+                      markerEnd={isSelected ? "url(#arrow-head-active)" : "url(#arrow-head)"}
+                    />
+                    {/* Start & End anchor connection dots */}
+                    <circle cx={startX} cy={startY} r="3.5" fill={isSelected ? "#10b981" : (e.color || "#64748b")} />
+                    <circle cx={endX} cy={endY} r="3.5" fill={isSelected ? "#10b981" : (e.color || "#64748b")} />
+                  </g>
                 )
               })}
             </svg>
+
+            {/* Edge Midpoint Relationship Badges */}
+            {edges.map((e, i) => {
+              const from = nodes.find(n => n.id === e.from)
+              const to = nodes.find(n => n.id === e.to)
+              if (!from || !to) return null
+
+              const isVerticalOffset = Math.abs(from.x - to.x) < 50
+              const startX = isVerticalOffset ? from.x + NODE_WIDTH / 2 : (from.x < to.x ? from.x + NODE_WIDTH : from.x)
+              const startY = isVerticalOffset ? (from.y < to.y ? from.y + NODE_HEIGHT : from.y) : from.y + NODE_HEIGHT / 2
+              const endX = isVerticalOffset ? to.x + NODE_WIDTH / 2 : (from.x < to.x ? to.x : to.x + NODE_WIDTH)
+              const endY = isVerticalOffset ? (from.y < to.y ? to.y : to.y + NODE_HEIGHT) : to.y + NODE_HEIGHT / 2
+
+              const midX = (startX + endX) / 2
+              const midY = (startY + endY) / 2
+              const isSelected = selectedNode?.id === from.id || selectedNode?.id === to.id
+
+              return (
+                <div
+                  key={`badge-${i}`}
+                  className={`absolute pointer-events-none -translate-x-1/2 -translate-y-1/2 text-[9px] font-mono font-bold tracking-wider px-1.5 py-0.5 rounded shadow-xs border transition-all ${
+                    isSelected
+                      ? "bg-brand-green text-white border-brand-green"
+                      : "bg-surface text-content-secondary border-border"
+                  }`}
+                  style={{ left: midX, top: midY }}
+                >
+                  {e.label}
+                </div>
+              )
+            })}
 
             {/* Nodes */}
             {nodes.map(n => (

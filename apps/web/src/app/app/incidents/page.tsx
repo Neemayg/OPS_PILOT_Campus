@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { AlertTriangle, Clock, Plus, Loader2, RefreshCw } from "lucide-react"
+import { AlertTriangle, Clock, Plus, Loader2, RefreshCw, Trash2, RotateCcw, Eye, EyeOff } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -48,6 +48,31 @@ export default function IncidentsPage() {
   const [incidents, setIncidents] = useState<BackendIncident[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [dismissedIds, setDismissedIds] = useState<string[]>([])
+  const [showDismissed, setShowDismissed] = useState(false)
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("opspilot_dismissed_incidents")
+      if (saved) setDismissedIds(JSON.parse(saved))
+    } catch { /* storage fallback */ }
+  }, [])
+
+  const handleDismiss = (id: string, e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const updated = [...dismissedIds, id]
+    setDismissedIds(updated)
+    try { localStorage.setItem("opspilot_dismissed_incidents", JSON.stringify(updated)) } catch {}
+  }
+
+  const handleRestore = (id: string, e: React.MouseEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const updated = dismissedIds.filter(i => i !== id)
+    setDismissedIds(updated)
+    try { localStorage.setItem("opspilot_dismissed_incidents", JSON.stringify(updated)) } catch {}
+  }
 
   const fetchIncidents = async () => {
     setLoading(true)
@@ -68,6 +93,8 @@ export default function IncidentsPage() {
 
   useEffect(() => { fetchIncidents() }, [])
 
+  const visibleIncidents = incidents.filter(i => showDismissed || !dismissedIds.includes(i.id))
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto">
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -78,6 +105,17 @@ export default function IncidentsPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
+          {dismissedIds.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowDismissed(!showDismissed)}
+              className="text-xs text-content-muted"
+            >
+              {showDismissed ? <EyeOff className="h-3.5 w-3.5 mr-1.5" /> : <Eye className="h-3.5 w-3.5 mr-1.5" />}
+              {showDismissed ? "Hide Removed" : `${dismissedIds.length} Removed`}
+            </Button>
+          )}
           <Button variant="outline" size="sm" onClick={fetchIncidents} disabled={loading}>
             <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
             Refresh
@@ -115,9 +153,13 @@ export default function IncidentsPage() {
       )}
 
       {/* Empty */}
-      {!loading && !error && incidents.length === 0 && (
+      {!loading && !error && visibleIncidents.length === 0 && (
         <Card className="p-12 border-border flex flex-col items-center gap-4 text-center">
-          <p className="text-content-secondary">No incidents found in the backend.</p>
+          <p className="text-content-secondary">
+            {dismissedIds.length > 0 && !showDismissed
+              ? "All queue incidents are currently removed from view."
+              : "No incidents found in the backend."}
+          </p>
           <p className="text-small text-content-muted">
             Run <code className="bg-surface px-1.5 py-0.5 rounded font-mono">opspilot demo</code> to seed demo data,
             or report a new incident.
@@ -129,46 +171,77 @@ export default function IncidentsPage() {
       )}
 
       {/* Incident list */}
-      {!loading && !error && incidents.length > 0 && (
+      {!loading && !error && visibleIncidents.length > 0 && (
         <div className="space-y-3">
-          {incidents.map((inc) => (
-            <Card
-              key={inc.id}
-              className="p-5 border-border hover:border-brand-green/30 transition-colors"
-            >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-4">
-                  <div className="bg-warning-surface text-warning p-2 rounded-lg shrink-0">
-                    <AlertTriangle className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <span className="font-mono text-small text-content-secondary">{inc.id}</span>
-                      <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusVariant(inc.status)}`}>
-                        {inc.status.replace(/_/g, " ")}
-                      </span>
-                      {inc.priority && (
-                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${priorityVariant(inc.priority)}`}>
-                          {inc.priority}
+          {visibleIncidents.map((inc) => {
+            const isRemoved = dismissedIds.includes(inc.id)
+            return (
+              <Card
+                key={inc.id}
+                className={`p-5 border-border hover:border-brand-green/30 transition-colors ${isRemoved ? "opacity-60 bg-surface/30" : ""}`}
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-4">
+                    <div className="bg-warning-surface text-warning p-2 rounded-lg shrink-0">
+                      <AlertTriangle className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="font-mono text-small text-content-secondary">{inc.id}</span>
+                        {isRemoved && (
+                          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-gray-200 text-gray-700">
+                            Removed
+                          </span>
+                        )}
+                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${statusVariant(inc.status)}`}>
+                          {inc.status.replace(/_/g, " ")}
                         </span>
-                      )}
+                        {inc.priority && (
+                          <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${priorityVariant(inc.priority)}`}>
+                            {inc.priority}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-body font-medium line-clamp-1">{inc.signal}</p>
+                      <div className="flex items-center gap-3 mt-1 text-small text-content-secondary">
+                        <span>Reporter: {inc.reporter_name}</span>
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5" />
+                          {timeAgo(inc.created_at)}
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-body font-medium line-clamp-1">{inc.signal}</p>
-                    <div className="flex items-center gap-3 mt-1 text-small text-content-secondary">
-                      <span>Reporter: {inc.reporter_name}</span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {timeAgo(inc.created_at)}
-                      </span>
-                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isRemoved ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={(e) => handleRestore(inc.id, e)}
+                        className="text-xs text-content-muted hover:text-brand-green"
+                        title="Restore incident to feed"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5 mr-1" /> Restore
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={(e) => handleDismiss(inc.id, e)}
+                        className="text-xs text-content-muted hover:text-red-500"
+                        title="Remove incident from feed"
+                      >
+                        <Trash2 className="h-3.5 w-3.5 mr-1" /> Remove
+                      </Button>
+                    )}
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/app/incidents/${inc.id}`}>Open →</Link>
+                    </Button>
                   </div>
                 </div>
-                <Button variant="outline" size="sm" asChild className="shrink-0">
-                  <Link href={`/app/incidents/${inc.id}`}>Open →</Link>
-                </Button>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>
