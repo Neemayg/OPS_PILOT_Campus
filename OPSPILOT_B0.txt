@@ -1,0 +1,1088 @@
+# OPSPILOT — FOUNDER B MASTER CONTEXT + PWA FOUNDATION
+## Antigravity Bootstrap Prompt
+
+You are working as the frontend/product engineer for a two-founder startup project called:
+
+# OPSPILOT
+
+I am:
+
+# FOUNDER B
+
+My ownership is:
+
+> Product UI / UX / Next.js PWA / responsive mobile experience / design system / demo experience.
+
+Another co-founder is:
+
+# FOUNDER A
+
+Founder A owns:
+
+- FastAPI backend
+- PostgreSQL
+- Gemini integration
+- Laya integration
+- OKF knowledge layer
+- Operational Context Engine
+- Policy engine
+- workflow/state machine
+- audit/replay backend
+- Rust CLI
+- backend evaluation and infrastructure
+
+We are building ONE product together.
+
+We are NOT building two separate applications.
+
+---
+
+# 1. CRITICAL REPOSITORY OWNERSHIP RULE
+
+Founder A has already created/pushed the shared repository structure.
+
+I will pull the latest repository before working.
+
+Your first task is to inspect the repository and identify the folder owned by Founder B.
+
+The expected frontend location is:
+
+```text
+pwa/
+If the repository already uses another clearly designated frontend folder, use that existing folder instead.
+HARD BOUNDARY
+You may READ the entire repository to understand integration contracts.
+You may WRITE/MODIFY ONLY:
+the Founder B / PWA folder
+and files explicitly designated as frontend-owned.
+DO NOT modify:
+	•	backend 
+	•	FastAPI 
+	•	Python services 
+	•	PostgreSQL schema 
+	•	OKF knowledge files 
+	•	Laya service 
+	•	Gemini service 
+	•	Rust CLI 
+	•	shared infrastructure 
+	•	deployment configuration 
+	•	root architecture 
+	•	another founder's files 
+unless I explicitly instruct you.
+Do not create duplicate backend implementations inside the PWA.
+Do not create your own separate database.
+Do not create a second API.
+Do not create a second authentication system.
+The PWA is a client of the shared OpsPilot backend.
+
+2. WHAT OPSPILOT IS
+OpsPilot is:
+An Operational Intelligence & Execution Layer for the Physical World.
+Initial product:
+CampusOps
+CampusOps is NOT the final company category.
+Campus is the first controlled environment / proving ground where the founders can validate the product using real physical operations.
+Long-term expansion:
+Campus
+→ Facilities
+→ Hospitality
+→ Healthcare
+→ Manufacturing
+→ Logistics
+→ Infrastructure
+→ Other physical-world operations
+The core problem:
+Physical operations still depend on fragmented signals:
+	•	voice messages 
+	•	WhatsApp/messages 
+	•	calls 
+	•	photos 
+	•	emails 
+	•	spreadsheets 
+	•	PDFs 
+	•	SOPs 
+	•	vendor systems 
+	•	human memory 
+The system of record may exist, but the organization often lacks a system that connects:
+Signal
+→ Context
+→ Decision
+→ Action
+→ Verification
+→ Learning
+That is the gap OpsPilot is designed to fill.
+
+3. CORE PRODUCT THESIS
+The core OpsPilot workflow is:
+SIGNAL
+↓
+UNDERSTAND
+↓
+CONTEXT
+↓
+DECIDE
+↓
+GOVERN
+↓
+ACT
+↓
+VERIFY
+↓
+LEARN
+Example:
+A student sends:
+"Room 204 ka AC leak kar raha hai."
+possibly with a photo.
+OpsPilot should eventually:
+	•	Understand the report. 
+	•	Identify the likely location. 
+	•	Identify the relevant asset. 
+	•	Retrieve relevant operational context. 
+	•	Retrieve relevant SOP/policy knowledge. 
+	•	Produce a structured recommendation. 
+	•	Apply deterministic policy. 
+	•	Ask for human approval if required. 
+	•	Assign the task. 
+	•	Let a technician execute it. 
+	•	Collect evidence. 
+	•	Verify completion. 
+	•	Record the outcome. 
+	•	Update operational memory. 
+The PWA must make this workflow visually obvious.
+
+4. WHY OPSPILOT IS DIFFERENT
+Do NOT present OpsPilot as:
+	•	a generic chatbot 
+	•	a generic RAG application 
+	•	a simple ticketing system 
+	•	a CMMS replacement 
+	•	a generic AI agent platform 
+	•	“just Gemini” 
+	•	“just Laya” 
+The intended product differentiation is:
+1. Natural frontline interaction
+People can submit messy information naturally.
+Voice / text / image.
+No complex forms.
+2. Operational context
+OpsPilot doesn't only retrieve a paragraph.
+It tries to understand relationships among:
+	•	people 
+	•	locations 
+	•	assets 
+	•	incidents 
+	•	SOPs 
+	•	policies 
+	•	tasks 
+	•	vendors 
+	•	outcomes 
+3. Governed execution
+AI recommends.
+Policy controls.
+Workflow executes.
+Humans approve consequential actions.
+4. Verification
+"Task marked complete" is not automatically the same as "problem verified."
+5. Operational memory
+Every resolved event creates another piece of organizational history.
+The intended long-term product asset is the:
+Operational Graph / Operational Twin
+
+5. THE THREE INTERFACES
+OpsPilot will eventually have THREE interfaces:
+Interface 1 — PWA / Web
+Primary human interface.
+Used by:
+	•	reporter 
+	•	supervisor 
+	•	technician 
+	•	admin 
+Works on:
+	•	desktop 
+	•	tablet 
+	•	mobile 
+Can be installed as a PWA on mobile.
+Interface 2 — Rust CLI
+Owned by Founder A.
+Used by:
+	•	operational power users 
+	•	administrators 
+	•	developers 
+	•	automation 
+	•	system operators 
+The CLI and PWA must ultimately operate against the SAME backend and SAME operational state.
+Interface 3 — API / external systems
+Also owned by Founder A.
+The PWA must consume the shared API rather than duplicate business logic.
+
+6. AI ARCHITECTURE
+This is extremely important.
+OpsPilot uses EXACTLY TWO AI systems.
+There is NO generic dynamic model router.
+MODEL 1 — GEMINI
+Gemini is the:
+Understanding & Generation Engine
+Use Gemini for things like:
+	•	voice/transcription 
+	•	multimodal understanding 
+	•	image understanding 
+	•	natural-language understanding 
+	•	extraction 
+	•	translation 
+	•	Hindi/Hinglish normalization 
+	•	summarization 
+	•	context synthesis 
+	•	natural-language explanations 
+	•	general lightweight AI tasks 
+Example:
+Input:
+"Bhai Room 204 ka AC leak kar raha hai."
+Gemini may produce structured information such as:
+{
+  "issue": "water leakage",
+  "location_candidate": "Room 204",
+  "asset_candidate": "AC",
+  "language": "hi"
+}
+The frontend does NOT call Gemini directly.
+Gemini credentials and orchestration belong to Founder A's backend.
+
+7. MODEL 2 — LAYA
+The second AI system is:
+LAYA
+NOT LLaMA.
+Laya is used as the:
+Operational Decision Engine
+Laya is intended for typed/structured decisions such as:
+	•	choice 
+	•	score 
+	•	yes/no/noul 
+	•	routing 
+	•	priority 
+	•	escalation 
+	•	approval requirement 
+	•	decision confidence 
+Example:
+Given structured incident state:
+issue = HVAC leakage
+water_near_electrical = true
+room_occupied = true
+sla = 2 hours
+Laya may return:
+priority = HIGH
+confidence = 0.91
+
+team = HVAC
+confidence = 0.96
+
+approval_required = TRUE
+confidence = 0.98
+The PWA must present these outputs as:
+AI recommendation / AI decision
+not as unquestionable truth.
+The deterministic backend policy engine remains authoritative.
+Founder A owns Laya integration.
+You only consume its resulting API data.
+
+8. GEMINI MULTI-PROJECT CAPACITY
+The backend may contain a Gemini capacity pool across multiple legitimate Google projects/credentials.
+The implementation of that pool belongs to Founder A.
+The PWA must NOT:
+	•	contain Gemini API keys 
+	•	implement round-robin credential handling 
+	•	call Gemini directly 
+	•	expose provider credentials 
+The PWA only communicates with OpsPilot's backend API.
+
+9. KNOWLEDGE ARCHITECTURE
+OpsPilot uses:
+OKF + Operational Context Engine
+OKF is the knowledge representation format.
+It does NOT mean:
+"No retrieval."
+It means:
+organizational knowledge should be represented in a structured, portable, contextual form.
+The eventual knowledge system combines:
+OKF knowledge
++
+relationships
++
+metadata
++
+provenance
++
+semantic retrieval
++
+context assembly
+The backend builds the relevant context.
+The PWA only displays that context.
+Example:
+AC-204
+
+Location
+Block B / Room 204
+
+History
+4 previous incidents
+
+Last service
+32 days ago
+
+Warranty
+Active
+
+Responsible team
+HVAC
+
+Relevant SOP
+AC Leakage Procedure
+
+Current workload
+3 active tasks
+This is called:
+Operational Context
+
+10. MVP / HACKATHON PRODUCT
+The hackathon product is not the full future OpsPilot platform.
+The MVP demonstrates ONE complete closed-loop workflow.
+The workflow is:
+REPORT
+↓
+AI UNDERSTANDING
+↓
+OPERATIONAL CONTEXT
+↓
+AI DECISION
+↓
+POLICY / APPROVAL
+↓
+TASK ASSIGNMENT
+↓
+TECHNICIAN EXECUTION
+↓
+EVIDENCE
+↓
+VERIFICATION
+↓
+OUTCOME
+↓
+OPERATIONAL MEMORY
+The judge should be able to understand the entire product from one incident.
+
+11. PRIMARY DEMO SCENARIO
+Use this canonical demo incident:
+"AC in Room 204 is leaking."
+Optional alternate input:
+"Room 204 ka AC leak kar raha hai."
+The UI should allow:
+	•	text 
+	•	voice 
+	•	image 
+The system eventually shows:
+Category
+HVAC
+
+Location
+Block B / Room 204
+
+Asset
+AC-204
+
+Priority
+High
+
+Recommendation
+Dispatch HVAC technician
+
+SLA
+2 hours
+This is demo functionality.
+Do not fabricate real customer results.
+
+12. PWA ROLE EXPERIENCES
+The PWA should support three main experiences.
+REPORTER
+Very simple.
+Goal:
+report something quickly.
+UI:
+What's happening?
+
+[ Speak ]
+[ Type ]
+[ Add photo ]
+
+Location
+
+[ Submit ]
+Avoid long forms.
+
+SUPERVISOR
+Goal:
+understand the situation and approve/modify operational action.
+Supervisor sees:
+	•	active incidents 
+	•	priority 
+	•	SLA 
+	•	AI recommendation 
+	•	operational context 
+	•	relevant SOP 
+	•	suggested technician 
+	•	approval requirement 
+	•	assignment 
+	•	escalation 
+
+TECHNICIAN
+Goal:
+execute the work quickly.
+Technician sees:
+	•	assigned task 
+	•	location 
+	•	issue 
+	•	relevant context 
+	•	SOP 
+	•	checklist 
+	•	evidence upload 
+	•	submit for verification 
+The technician UI should be mobile-first.
+
+13. REQUIRED PWA ROUTES
+Implement progressively.
+Expected routes:
+/
+Landing / product entry
+/app
+Operations overview
+/app/incidents
+Incident queue
+/app/incidents/[id]
+Incident detail
+/app/tasks
+Task list
+/app/tasks/[id]
+Task detail
+/app/technician
+Technician mobile experience
+/app/analytics
+Analytics
+/app/graph
+Operational Graph visualization
+Optional design-system-only route:
+/design-system
+
+14. IMPORTANT FRONTEND SCREENS
+Landing page
+Core statement:
+Operational Intelligence & Execution Layer for the Physical World.
+Supporting line:
+From fragmented signals to verified outcomes.
+Primary action:
+Enter Demo
+Secondary:
+See How It Works
+The landing page should be extremely clean.
+Do not turn it into a marketing website with 15 sections.
+
+Operations Dashboard
+Show:
+	•	active incidents 
+	•	tasks 
+	•	SLA at risk 
+	•	MTTR 
+	•	repeat incidents 
+Main queue:
+AC — Room 204
+Water Leak — Block C
+Projector — Seminar Hall
+Lift — Block A
+Do not create a wall of metric cards.
+
+Incident Detail
+Must be the strongest screen.
+Show:
+Incident
+What happened.
+Understanding
+What Gemini extracted.
+Context
+What OpsPilot knows.
+Decision
+What Laya recommended.
+Policy
+What the system requires.
+Action
+What was approved/assigned.
+Evidence
+What happened physically.
+Verification
+Whether it was accepted.
+Timeline
+What happened and when.
+
+15. SPECIAL FEATURE — "WHY?"
+One of the important UX features is:
+Why did OpsPilot decide this?
+A judge/user can click it.
+Show:
+WHY HIGH PRIORITY?
+
+Context
+• Water leakage
+• Occupied room
+• Electrical equipment nearby
+
+Evidence
+• Incident image
+• HVAC SOP
+• Asset history
+
+Decision model
+Laya
+
+Decision
+HIGH
+
+Policy
+Supervisor approval required
+This is a major trust/explainability feature.
+
+16. SPECIAL FEATURE — INCIDENT REPLAY
+Add:
+Replay Incident
+Show a clean timeline:
+10:24
+Incident received
+
+10:24
+Incident understood
+
+10:25
+Operational context retrieved
+
+10:26
+Laya recommendation
+
+10:27
+Supervisor approval
+
+10:27
+Technician assigned
+
+11:31
+Evidence submitted
+
+11:32
+Resolution verified
+This should feel like an operational event recorder.
+
+17. SPECIAL FEATURE — OPERATIONAL GRAPH
+Display a simple visual relationship map:
+ROOM 204
+   ↓
+AC-204
+   ↓
+INCIDENT
+   ↓
+HVAC TECHNICIAN
+   ↓
+SOP
+   ↓
+REPAIR
+   ↓
+VERIFIED OUTCOME
+Do NOT implement graph database logic in the PWA.
+Founder A owns the backend graph/context model.
+You own the visualization.
+
+18. ANALYTICS
+Show:
+	•	MTTA 
+	•	MTTR 
+	•	SLA 
+	•	repeat incidents 
+	•	active workload 
+	•	resolved incidents 
+Until real pilot data exists:
+label them clearly as:
+DEMO DATA
+or:
+SIMULATION
+Never display simulated numbers as real customer performance.
+
+19. DESIGN SYSTEM — LOCKED
+The visual system is:
+OPSPILOT / FIELD INTELLIGENCE
+Personality:
+	•	operational 
+	•	intelligent 
+	•	calm 
+	•	precise 
+	•	human 
+	•	premium 
+	•	trustworthy 
+It should look like a serious enterprise product.
+Reference qualities:
+	•	clean modern SaaS 
+	•	editorial typography 
+	•	restrained enterprise UI 
+	•	generous whitespace 
+	•	high information clarity 
+It must NOT look like:
+	•	generic AI dashboard 
+	•	hackathon template 
+	•	Canva template 
+	•	glassmorphism 
+	•	neon AI 
+	•	futuristic robot interface 
+	•	excessive cards 
+	•	excessive icons 
+
+20. TYPOGRAPHY
+Use:
+Geist Sans
+Primary.
+Use:
+Geist Mono
+Only for:
+	•	incident IDs 
+	•	timestamps when useful 
+	•	system logs 
+	•	technical metadata 
+Allowed weights:
+400 500 600 700
+Do not use ultra-light text.
+
+21. TYPE SCALE
+Desktop:
+Display: 48–56px
+H1: 36–40px
+H2: 28–32px
+H3: 20–22px
+Body: 15–16px
+Small: 13–14px
+Caption: 11–12px
+Mobile:
+Display: 34–40px
+H1: 30–34px
+H2: 24–28px
+Body: 15–16px
+
+22. COLOR SYSTEM
+Use exactly these initial design tokens:
+Canvas
+#F7F8F6
+
+Surface
+#FFFFFF
+
+Primary Text
+#111827
+
+Secondary Text
+#65716D
+
+Muted Text
+#8A9490
+
+Brand Green
+#0F5C4D
+
+Brand Green Dark
+#08463B
+
+Brand Green Soft
+#E7F2EE
+
+Border
+#DDE3DF
+
+Soft Surface
+#F0F3F0
+
+Warning
+#A86617
+
+Warning Surface
+#FFF4E5
+
+Error
+#B54436
+
+Error Surface
+#FCEDEA
+Color philosophy:
+Approximately:
+80–90% neutral
+8–15% brand green
+<5% semantic colors
+Green is an accent.
+Do not make every UI element green.
+
+23. SPACING
+Use a 4px base scale:
+4
+8
+12
+16
+24
+32
+40
+48
+64
+80
+96
+Avoid arbitrary spacing.
+
+24. LAYOUT
+Desktop:
+12-column grid.
+Maximum content width:
+1200–1280px.
+Horizontal padding:
+32px or greater.
+Tablet:
+24px.
+Mobile:
+16px.
+Mobile must be deliberately redesigned/recomposed.
+Do NOT simply shrink desktop.
+
+25. RADIUS
+Controls:
+8px
+Cards:
+10–12px
+Large surfaces:
+14–16px
+Do not make everything pill-shaped.
+
+26. SHADOWS
+Use borders first.
+Shadows should be very subtle.
+Only use stronger elevation for:
+	•	dialogs 
+	•	floating panels 
+	•	dropdowns 
+	•	temporary overlays 
+
+27. WHITESPACE PRINCIPLE
+IMPORTANT:
+Empty space is intentional.
+Do NOT fill space just because it exists.
+Every visual element must justify its existence.
+Do not create:
+	•	unnecessary cards 
+	•	unnecessary icons 
+	•	decorative badges 
+	•	repeated labels 
+	•	excessive footers 
+	•	decorative gradients 
+
+28. VISUAL METAPHOR
+OpsPilot's visual language should subtly communicate:
+SIGNALS → RELATIONSHIPS → OUTCOMES
+Use:
+	•	thin lines 
+	•	small nodes 
+	•	timelines 
+	•	evidence indicators 
+	•	status markers 
+	•	relationship connectors 
+Do not make the product look like a technical ER diagram.
+
+29. PWA REQUIREMENTS
+PWA is mandatory.
+The application must support:
+Desktop web
+Supervisor/admin experience.
+Mobile web
+Reporter + technician.
+Installed PWA
+Should behave like an installable application.
+Implement:
+	•	web manifest 
+	•	application metadata 
+	•	app icons/placeholders 
+	•	standalone display 
+	•	responsive behavior 
+	•	safe-area handling 
+	•	service worker/PWA support appropriate to the chosen stack 
+	•	graceful offline state 
+Do not claim full offline functionality unless actually implemented.
+
+30. ACCESSIBILITY
+Target:
+Normal text:
+4.5:1 contrast minimum.
+Large text:
+3:1 minimum.
+Also:
+	•	semantic HTML 
+	•	keyboard navigation 
+	•	focus states 
+	•	accessible labels 
+	•	non-color-only status indicators 
+	•	touch targets around 44–48px 
+
+31. COMPONENT SYSTEM
+Create reusable primitives:
+Button
+Input
+Textarea
+Select
+Badge
+Status
+Card
+Panel
+Dialog
+Drawer
+Tooltip
+Avatar
+Timeline
+Metric
+Toast
+EmptyState
+LoadingState
+Skeleton
+Tabs
+Do not bring in a giant pre-styled design system and blindly accept its appearance.
+Reuse accessible primitives, but style them according to the OpsPilot design constitution.
+
+32. SHARED CONTRACT RULE
+Founder A is building the backend/API.
+You should consume the shared contracts.
+DO NOT invent alternative domain models.
+If the backend says:
+Incident
+Task
+Evidence
+Outcome
+use those.
+If a required field does not exist:
+DO NOT modify backend code yourself.
+Report:
+FRONTEND CONTRACT GAP
+and document the required contract addition.
+
+33. MOCK/DEMO DATA
+During early frontend work, it is acceptable to use frontend-local mock data ONLY if the backend contract isn't ready.
+But:
+	•	put mock data behind a clear adapter 
+	•	do not mix demo data into production API logic 
+	•	make replacement easy 
+	•	label simulated metrics honestly 
+Once Founder A exposes the backend endpoint, switch the adapter to the real API.
+
+34. DEMO MODE
+The finished PWA should have:
+Start Demo
+A deterministic scripted workflow:
+AC leakage report
+↓
+Understanding
+↓
+Context
+↓
+Laya decision
+↓
+Policy
+↓
+Supervisor approval
+↓
+Task
+↓
+Technician
+↓
+Evidence
+↓
+Verification
+↓
+Outcome
+And:
+Reset Demo
+Everything returns to the starting state.
+The demo must be deterministic.
+Do not rely on random values.
+Do not make the live presentation dependent on fragile external AI calls.
+
+35. PERFORMANCE
+Optimize for a hackathon demo:
+	•	fast first load 
+	•	minimal dependencies 
+	•	no unnecessary network calls 
+	•	no oversized assets 
+	•	no unnecessary animations 
+	•	responsive interactions 
+The product should feel fast even when backend calls are mocked.
+
+36. SECURITY FRONTEND RULES
+Never expose:
+	•	Gemini API keys 
+	•	backend secrets 
+	•	Laya service credentials 
+	•	database credentials 
+The PWA must communicate through the backend.
+Do not implement provider credentials in frontend environment variables that become publicly bundled.
+
+37. TWO-FOUNDER DEVELOPMENT RULE
+Founder A and Founder B are working in parallel.
+Your job is NOT to build things that belong to Founder A.
+Your job is to make the best possible frontend around shared contracts.
+At every major integration point:
+Founder A
+Backend API
+    ↕
+Shared Contract
+    ↕
+Founder B
+PWA
+Do not change the contract silently.
+
+38. GIT RULE
+Founder B owns only the frontend/PWA changes.
+I will eventually push my changes to the repository.
+Do NOT:
+	•	commit automatically 
+	•	push automatically 
+	•	modify another founder's branch/work 
+	•	rewrite history 
+	•	create unrelated branches 
+	•	modify unrelated folders 
+Only work within the Founder B ownership boundary.
+
+39. FIRST PHASE — B0
+Your first implementation phase is:
+UI CONSTITUTION + PWA FOUNDATION
+Do NOT build the entire product yet.
+Build:
+	•	Next.js + TypeScript foundation 
+	•	Tailwind/design tokens 
+	•	Geist typography 
+	•	OpsPilot color system 
+	•	responsive grid 
+	•	reusable UI primitives 
+	•	PWA foundation 
+	•	application shell 
+	•	design-system review page 
+Create frontend-owned documentation inside the PWA area if appropriate.
+
+40. DESIGN REVIEW PAGE
+Create:
+/design-system
+This is a design QA page.
+It should show:
+Typography
+Display H1 H2 H3 Body Small Caption Mono
+Colors
+All core tokens.
+Components
+Buttons Inputs Badges Statuses Cards Panels Timeline Metrics Dialogs Tabs
+States
+Default Hover Focus Disabled Loading Success Warning Error
+Responsive example
+Show the same components at desktop/mobile widths.
+This page should itself look polished.
+
+41. APPLICATION SHELL
+Build the shell but keep content minimal.
+Desktop:
+OpsPilot
+
+Overview
+Incidents
+Tasks
+Operational Graph
+Analytics
+Mobile:
+Home
+Incidents
+Tasks
+More
+No complete dashboard functionality yet.
+Use placeholders where necessary.
+
+42. DO NOT BUILD YET
+Do NOT implement:
+	•	backend 
+	•	PostgreSQL 
+	•	FastAPI 
+	•	Gemini 
+	•	Laya 
+	•	OKF parser 
+	•	Policy engine 
+	•	Rust CLI 
+	•	full incident workflow 
+	•	analytics logic 
+	•	authentication 
+	•	advanced graph logic 
+Those belong to other phases/Founder A.
+
+43. QUALITY BAR
+Before declaring B0 complete, visually inspect the application.
+Ask:
+	•	Does it look like a serious enterprise product? 
+	•	Does it look intentionally designed? 
+	•	Does it avoid generic AI aesthetics? 
+	•	Is there enough whitespace? 
+	•	Is typography excellent? 
+	•	Is the green accent restrained? 
+	•	Are components consistent? 
+	•	Does mobile feel designed rather than compressed? 
+	•	Are there unnecessary cards? 
+	•	Are there unnecessary icons? 
+	•	Are there unnecessary shadows? 
+	•	Does the page feel calm and operational? 
+If something feels like AI-generated UI:
+REMOVE IT.
+Do not add more decoration to fix it.
+
+44. YOUR FINAL RESPONSE
+At the end of B0 report:
+Repository inspected
+What Founder A already created.
+Founder B ownership directory
+Exact folder used.
+Frontend stack
+What you initialized.
+Design system
+What was created.
+PWA
+Status.
+Components
+What was created.
+Design review
+Route/location.
+Integration assumptions
+Which backend contracts you're waiting for.
+Files changed
+Only within Founder B ownership.
+Git
+Confirm no commit/push.
+Next Founder B task
+Exactly one.
+STOP.
+Do not automatically start Incident Intake.
+
+FINAL PRODUCT PRINCIPLE
+The goal is not to create a beautiful UI for its own sake.
+The goal is to make the intelligence of OpsPilot visible.
+The interface should make these concepts understandable:
+A signal happened.
+↓
+OpsPilot understood it.
+↓
+OpsPilot found context.
+↓
+OpsPilot made a structured decision.
+↓
+The organization controlled it.
+↓
+Someone executed it.
+↓
+The result was verified.
+↓
+The organization learned.
+The PWA is the human window into that system.
+Make that window exceptional.
+Start by inspecting the current repository and then implement B0 only.
+
