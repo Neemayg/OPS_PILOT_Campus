@@ -1,5 +1,5 @@
 "use client"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Search, Bell, HelpCircle } from "lucide-react"
 
 export function Topbar() {
@@ -16,13 +16,36 @@ export function Topbar() {
     return () => document.removeEventListener("keydown", handleKeyDown)
   }, [])
 
+  const [backendLive, setBackendLive] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    // Check backend health status on mount
+    fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/health`, { method: "GET" })
+      .then(res => setBackendLive(res.ok))
+      .catch(() => setBackendLive(false))
+  }, [])
+
   return (
     <header className="h-16 flex items-center justify-between border-b border-border bg-canvas px-4 sm:px-6 lg:px-8">
-      <div className="flex items-center">
+      <div className="flex items-center gap-3">
         <div className="text-small font-medium text-content-primary flex items-center gap-2 cursor-pointer">
           Demo University
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
         </div>
+
+        {backendLive === true && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-green-100 text-green-800 border border-green-300" title="Connected to live Rust Axum Core backend">
+            <span className="h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
+            LIVE BACKEND
+          </span>
+        )}
+
+        {backendLive === false && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-amber-100 text-amber-800 border border-amber-300" title="Using local standalone demo adapter — Rust backend offline">
+            <span className="h-2 w-2 rounded-full bg-amber-500"></span>
+            DEMO FALLBACK
+          </span>
+        )}
       </div>
       
       <div className="flex flex-1 justify-end items-center gap-6">
