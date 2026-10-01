@@ -18,20 +18,18 @@ pub struct TaskListQuery {
     pub assigned_to: Option<String>,
 }
 
-fn get_actor_info(headers: &HeaderMap) -> (String, String) {
-    let actor_id = headers
+use crate::workflow::user_service::UserService;
+
+async fn resolve_actor_info(pool: &DbPool, headers: &HeaderMap) -> (String, String) {
+    let raw_actor_id = headers
         .get("x-actor-id")
         .and_then(|h| h.to_str().ok())
-        .unwrap_or("supervisor-01")
-        .to_string();
+        .unwrap_or("supervisor-01");
 
-    let actor_authority = headers
-        .get("x-actor-authority")
-        .and_then(|h| h.to_str().ok())
-        .unwrap_or("SUPERVISOR")
-        .to_string();
-
-    (actor_id, actor_authority)
+    match UserService::resolve_actor(pool, raw_actor_id).await {
+        Ok(user) => (user.id, user.role),
+        Err(_) => (raw_actor_id.to_string(), "SUPERVISOR".to_string()),
+    }
 }
 
 pub async fn create_task(
@@ -40,7 +38,7 @@ pub async fn create_task(
     headers: HeaderMap,
     payload: Option<Json<CreateTaskRequest>>,
 ) -> Result<Json<TaskResponse>, AppError> {
-    let (actor_id, actor_authority) = get_actor_info(&headers);
+    let (actor_id, actor_authority) = resolve_actor_info(&pool, &headers).await;
     let req = payload.map(|p| p.0).unwrap_or(CreateTaskRequest {
         title: None,
         description: None,
@@ -84,7 +82,7 @@ pub async fn approve_task(
     headers: HeaderMap,
     payload: Option<Json<ApproveTaskRequest>>,
 ) -> Result<Json<TaskResponse>, AppError> {
-    let (actor_id, actor_authority) = get_actor_info(&headers);
+    let (actor_id, actor_authority) = resolve_actor_info(&pool, &headers).await;
     let req = payload
         .map(|p| p.0)
         .unwrap_or(ApproveTaskRequest { comments: None });
@@ -99,7 +97,7 @@ pub async fn assign_task(
     headers: HeaderMap,
     payload: Option<Json<AssignTaskRequest>>,
 ) -> Result<Json<TaskResponse>, AppError> {
-    let (actor_id, actor_authority) = get_actor_info(&headers);
+    let (actor_id, actor_authority) = resolve_actor_info(&pool, &headers).await;
     let req = payload
         .map(|p| p.0)
         .unwrap_or(AssignTaskRequest { assignee_id: None });
@@ -113,7 +111,7 @@ pub async fn start_task(
     Path(task_id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Json<TaskResponse>, AppError> {
-    let (actor_id, _) = get_actor_info(&headers);
+    let (actor_id, _) = resolve_actor_info(&pool, &headers).await;
     let resp = TaskWorkflowService::start_task(&pool, &task_id, &actor_id).await?;
     Ok(Json(resp))
 }
@@ -123,7 +121,7 @@ pub async fn complete_task(
     Path(task_id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Json<TaskResponse>, AppError> {
-    let (actor_id, _) = get_actor_info(&headers);
+    let (actor_id, _) = resolve_actor_info(&pool, &headers).await;
     let resp = TaskWorkflowService::complete_task(&pool, &task_id, &actor_id).await?;
     Ok(Json(resp))
 }

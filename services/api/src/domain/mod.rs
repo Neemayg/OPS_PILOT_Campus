@@ -9,4 +9,5 @@ pub mod outcome;
 pub mod policy;
 pub mod task;
 pub mod understanding;
+pub mod user;
 pub mod verification;

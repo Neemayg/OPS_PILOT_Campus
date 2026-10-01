@@ -15,6 +15,7 @@ pub async fn reset_demo_data(
 
     let mut tx = pool.begin().await?;
 
+    sqlx::query("DELETE FROM users").execute(&mut *tx).await?;
     sqlx::query("DELETE FROM audit_events").execute(&mut *tx).await?;
     sqlx::query("DELETE FROM outcomes").execute(&mut *tx).await?;
     sqlx::query("DELETE FROM verifications").execute(&mut *tx).await?;
@@ -46,6 +47,32 @@ pub async fn reset_demo_data(
 
 pub async fn seed_canonical_data(pool: &DbPool) -> Result<(), AppError> {
     let now = Utc::now().to_rfc3339();
+
+    // -----------------------------------------------------------------------
+    // Seed Operational Identity Roster
+    // -----------------------------------------------------------------------
+    let users = vec![
+        ("user-01", "Dr. Aris Thorne", "REPORTER", "Academic", "Science Complex"),
+        ("user-02", "Priya Sharma", "SUPERVISOR", "Facilities Operations", "Main Campus"),
+        ("tech-hvac-01", "Dave Miller", "TECHNICIAN", "HVAC", "Science Complex"),
+        ("tech-elec-01", "Sarah Jenkins", "TECHNICIAN", "Electrical", "Main Campus"),
+        ("tech-plumb-01", "Carlos Ruiz", "TECHNICIAN", "Plumbing", "Main Campus"),
+        ("supervisor-01", "Operations Supervisor", "SUPERVISOR", "Facilities Operations", "Main Campus"),
+        ("admin-01", "Facilities Manager", "FACILITIES_MANAGER", "Administration", "Main Campus"),
+    ];
+
+    for (uid, uname, urole, uteam, uscope) in users {
+        sqlx::query(
+            "INSERT OR REPLACE INTO users (id, name, role, team, scope, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)"
+        )
+        .bind(uid)
+        .bind(uname)
+        .bind(urole)
+        .bind(uteam)
+        .bind(uscope)
+        .bind(&now)
+        .execute(pool).await?;
+    }
 
     // -----------------------------------------------------------------------
     // Incident 1: OP-112484 — RESOLVED & VERIFIED

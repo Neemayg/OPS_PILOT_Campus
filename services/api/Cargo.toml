@@ -23,3 +23,5 @@ rand = "0.8"
 async-trait = "0.1"
 sha2 = "0.10"
 base64 = "0.22"
+tokio-stream = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["alloc", "async-await"] }

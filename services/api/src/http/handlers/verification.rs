@@ -11,20 +11,16 @@ use axum::{
 };
 use std::sync::Arc;
 
-fn get_actor_info(headers: &HeaderMap) -> (String, String) {
-    let actor_id = headers
+async fn resolve_actor_info(pool: &DbPool, headers: &HeaderMap) -> (String, String) {
+    let raw_actor_id = headers
         .get("x-actor-id")
         .and_then(|h| h.to_str().ok())
-        .unwrap_or("supervisor-01")
-        .to_string();
+        .unwrap_or("supervisor-01");
 
-    let actor_authority = headers
-        .get("x-actor-authority")
-        .and_then(|h| h.to_str().ok())
-        .unwrap_or("SUPERVISOR")
-        .to_string();
-
-    (actor_id, actor_authority)
+    match crate::workflow::user_service::UserService::resolve_actor(pool, raw_actor_id).await {
+        Ok(user) => (user.id, user.role),
+        Err(_) => (raw_actor_id.to_string(), "SUPERVISOR".to_string()),
+    }
 }
 
 pub async fn evaluate_verification(
@@ -41,7 +37,7 @@ pub async fn verify_task_approval(
     headers: HeaderMap,
     payload: Option<Json<VerificationRequest>>,
 ) -> Result<Json<TaskResponse>, AppError> {
-    let (actor_id, actor_authority) = get_actor_info(&headers);
+    let (actor_id, actor_authority) = resolve_actor_info(&pool, &headers).await;
     let comments = payload.and_then(|p| p.0.comments);
 
     let resp = VerificationWorkflowService::verify_task_approval(
@@ -63,7 +59,7 @@ pub async fn request_rework(
     headers: HeaderMap,
     Json(payload): Json<ReworkRequest>,
 ) -> Result<Json<TaskResponse>, AppError> {
-    let (actor_id, actor_authority) = get_actor_info(&headers);
+    let (actor_id, actor_authority) = resolve_actor_info(&pool, &headers).await;
 
     let resp = VerificationWorkflowService::request_rework(
         &pool,

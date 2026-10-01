@@ -7,6 +7,8 @@ pub mod incidents;
 pub mod memory;
 pub mod metrics;
 pub mod policy;
+pub mod stream;
 pub mod task;
 pub mod understanding;
+pub mod user;
 pub mod verification;

@@ -34,6 +34,18 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, sqlx::Error> {
 async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
     sqlx::query(
         r#"
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            role TEXT NOT NULL,
+            team TEXT NOT NULL,
+            scope TEXT NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_users_role ON users (role);
+        CREATE INDEX IF NOT EXISTS ix_users_team ON users (team);
+
         CREATE TABLE IF NOT EXISTS incidents (
             id TEXT PRIMARY KEY,
             raw_signal TEXT NOT NULL,
@@ -267,6 +279,23 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
         CREATE INDEX IF NOT EXISTS ix_outcomes_task_id ON outcomes (task_id);
         CREATE INDEX IF NOT EXISTS ix_outcomes_asset_id ON outcomes (asset_id);
         CREATE INDEX IF NOT EXISTS ix_outcomes_location_id ON outcomes (location_id);
+
+        CREATE TABLE IF NOT EXISTS domain_events (
+            id TEXT PRIMARY KEY,
+            event_type TEXT NOT NULL,
+            aggregate_type TEXT NOT NULL,
+            aggregate_id TEXT NOT NULL,
+            actor_id TEXT NOT NULL,
+            correlation_id TEXT NOT NULL,
+            causation_id TEXT,
+            version TEXT NOT NULL DEFAULT 'v1.0',
+            payload TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            processed INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE INDEX IF NOT EXISTS ix_domain_events_event_type ON domain_events (event_type);
+        CREATE INDEX IF NOT EXISTS ix_domain_events_aggregate ON domain_events (aggregate_type, aggregate_id);
+        CREATE INDEX IF NOT EXISTS ix_domain_events_correlation_id ON domain_events (correlation_id);
         "#,
     )
     .execute(pool)

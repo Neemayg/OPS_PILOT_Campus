@@ -1,0 +1,266 @@
+-- OpsPilot Versioned Relational Migration 0001: Initial Schema
+-- Supports both SQLite and PostgreSQL SQL syntax
+
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    role TEXT NOT NULL,
+    team TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_users_role ON users (role);
+CREATE INDEX IF NOT EXISTS ix_users_team ON users (team);
+
+CREATE TABLE IF NOT EXISTS incidents (
+    id TEXT PRIMARY KEY,
+    raw_signal TEXT NOT NULL,
+    reporter_id TEXT,
+    location_id TEXT,
+    asset_id TEXT,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_incidents_status ON incidents (status);
+CREATE INDEX IF NOT EXISTS ix_incidents_location_id ON incidents (location_id);
+CREATE INDEX IF NOT EXISTS ix_incidents_asset_id ON incidents (asset_id);
+
+CREATE TABLE IF NOT EXISTS audit_events (
+    id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    resource_type TEXT NOT NULL,
+    resource_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    timestamp TEXT NOT NULL,
+    details TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_audit_events_event_type ON audit_events (event_type);
+CREATE INDEX IF NOT EXISTS ix_audit_events_resource_id ON audit_events (resource_id);
+
+CREATE TABLE IF NOT EXISTS incident_understandings (
+    id TEXT PRIMARY KEY,
+    incident_id TEXT NOT NULL,
+    model_provider TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    prompt_version TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    language TEXT NOT NULL,
+    category_candidate TEXT,
+    issue_candidate TEXT,
+    location_candidate TEXT NOT NULL,
+    asset_candidate TEXT NOT NULL,
+    structured_payload TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_incident_understandings_incident_id ON incident_understandings (incident_id);
+
+CREATE TABLE IF NOT EXISTS incident_contexts (
+    id TEXT PRIMARY KEY,
+    incident_id TEXT NOT NULL,
+    context_version TEXT NOT NULL,
+    knowledge_version TEXT NOT NULL,
+    resolved_entities TEXT NOT NULL,
+    relationships TEXT NOT NULL,
+    relevant_facts TEXT NOT NULL,
+    procedures TEXT NOT NULL,
+    policies TEXT NOT NULL,
+    people TEXT NOT NULL,
+    assets TEXT NOT NULL,
+    history TEXT NOT NULL,
+    evidence TEXT NOT NULL,
+    uncertainties TEXT NOT NULL,
+    structured_payload TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_incident_contexts_incident_id ON incident_contexts (incident_id);
+
+CREATE TABLE IF NOT EXISTS incident_decisions (
+    id TEXT PRIMARY KEY,
+    incident_id TEXT NOT NULL,
+    context_id TEXT NOT NULL,
+    model_provider TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    preset_version TEXT NOT NULL,
+    recommended_priority TEXT NOT NULL,
+    recommended_routing TEXT NOT NULL,
+    requires_approval INTEGER NOT NULL,
+    escalation_level TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    reasoning TEXT NOT NULL,
+    structured_payload TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+    FOREIGN KEY (context_id) REFERENCES incident_contexts (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_incident_decisions_incident_id ON incident_decisions (incident_id);
+
+CREATE TABLE IF NOT EXISTS incident_policy_evaluations (
+    id TEXT PRIMARY KEY,
+    incident_id TEXT NOT NULL,
+    decision_id TEXT NOT NULL,
+    context_id TEXT NOT NULL,
+    policy_version TEXT NOT NULL,
+    result TEXT NOT NULL,
+    permitted_actions TEXT NOT NULL,
+    blocked_actions TEXT NOT NULL,
+    required_authority TEXT NOT NULL,
+    matched_rules TEXT NOT NULL,
+    rule_trace TEXT NOT NULL,
+    conflict_details TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+    FOREIGN KEY (decision_id) REFERENCES incident_decisions (id) ON DELETE CASCADE,
+    FOREIGN KEY (context_id) REFERENCES incident_contexts (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_policy_evaluations_incident_id ON incident_policy_evaluations (incident_id);
+
+CREATE TABLE IF NOT EXISTS tasks (
+    id TEXT PRIMARY KEY,
+    incident_id TEXT NOT NULL,
+    policy_evaluation_id TEXT NOT NULL,
+    decision_id TEXT NOT NULL,
+    context_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    assigned_to TEXT,
+    assigned_by TEXT,
+    required_role TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    started_at TEXT,
+    completed_at TEXT,
+    FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+    FOREIGN KEY (policy_evaluation_id) REFERENCES incident_policy_evaluations (id) ON DELETE CASCADE,
+    FOREIGN KEY (decision_id) REFERENCES incident_decisions (id) ON DELETE CASCADE,
+    FOREIGN KEY (context_id) REFERENCES incident_contexts (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_tasks_incident_id ON tasks (incident_id);
+CREATE INDEX IF NOT EXISTS ix_tasks_status ON tasks (status);
+CREATE INDEX IF NOT EXISTS ix_tasks_assigned_to ON tasks (assigned_to);
+
+CREATE TABLE IF NOT EXISTS task_approvals (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    incident_id TEXT NOT NULL,
+    approver_id TEXT NOT NULL,
+    approver_role TEXT NOT NULL,
+    approval_status TEXT NOT NULL,
+    comments TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_task_approvals_task_id ON task_approvals (task_id);
+
+CREATE TABLE IF NOT EXISTS task_notifications (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    recipient_id TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_task_notifications_task_id ON task_notifications (task_id);
+
+CREATE TABLE IF NOT EXISTS evidence (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    incident_id TEXT NOT NULL,
+    submitted_by TEXT NOT NULL,
+    evidence_type TEXT NOT NULL,
+    storage_reference TEXT NOT NULL,
+    mime_type TEXT NOT NULL,
+    file_size INTEGER NOT NULL,
+    checksum TEXT NOT NULL,
+    submitted_at TEXT NOT NULL,
+    metadata TEXT NOT NULL,
+    status TEXT NOT NULL,
+    FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE,
+    FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_evidence_task_id ON evidence (task_id);
+CREATE INDEX IF NOT EXISTS ix_evidence_incident_id ON evidence (incident_id);
+
+CREATE TABLE IF NOT EXISTS evidence_analyses (
+    id TEXT PRIMARY KEY,
+    evidence_id TEXT NOT NULL,
+    task_id TEXT NOT NULL,
+    model_provider TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    observations TEXT NOT NULL,
+    completion_cues TEXT NOT NULL,
+    risk_cues TEXT NOT NULL,
+    contradictions TEXT NOT NULL,
+    confidence REAL NOT NULL,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (evidence_id) REFERENCES evidence (id) ON DELETE CASCADE,
+    FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_evidence_analyses_evidence_id ON evidence_analyses (evidence_id);
+
+CREATE TABLE IF NOT EXISTS verifications (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    incident_id TEXT NOT NULL,
+    verifier_id TEXT NOT NULL,
+    verifier_role TEXT NOT NULL,
+    result TEXT NOT NULL,
+    verification_rule_version TEXT NOT NULL,
+    rule_trace TEXT NOT NULL,
+    evidence_ids TEXT NOT NULL,
+    checklist_status TEXT NOT NULL,
+    comments TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE,
+    FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS outcomes (
+    id TEXT PRIMARY KEY,
+    incident_id TEXT NOT NULL,
+    task_id TEXT NOT NULL UNIQUE,
+    verification_id TEXT NOT NULL,
+    result TEXT NOT NULL,
+    resolution_type TEXT NOT NULL,
+    resolved_at TEXT NOT NULL,
+    resolution_duration_seconds INTEGER,
+    rework_count INTEGER NOT NULL,
+    verification_status TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    asset_id TEXT,
+    location_id TEXT,
+    notes TEXT,
+    created_at TEXT NOT NULL,
+    FOREIGN KEY (incident_id) REFERENCES incidents (id) ON DELETE CASCADE,
+    FOREIGN KEY (task_id) REFERENCES tasks (id) ON DELETE CASCADE,
+    FOREIGN KEY (verification_id) REFERENCES verifications (id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS ix_outcomes_incident_id ON outcomes (incident_id);
+CREATE INDEX IF NOT EXISTS ix_outcomes_task_id ON outcomes (task_id);
+CREATE INDEX IF NOT EXISTS ix_outcomes_asset_id ON outcomes (asset_id);
+CREATE INDEX IF NOT EXISTS ix_outcomes_location_id ON outcomes (location_id);
+
+CREATE TABLE IF NOT EXISTS domain_events (
+    id TEXT PRIMARY KEY,
+    event_type TEXT NOT NULL,
+    aggregate_type TEXT NOT NULL,
+    aggregate_id TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    correlation_id TEXT NOT NULL,
+    causation_id TEXT,
+    version TEXT NOT NULL DEFAULT 'v1.0',
+    payload TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    processed INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS ix_domain_events_event_type ON domain_events (event_type);
+CREATE INDEX IF NOT EXISTS ix_domain_events_aggregate ON domain_events (aggregate_type, aggregate_id);
+CREATE INDEX IF NOT EXISTS ix_domain_events_correlation_id ON domain_events (correlation_id);

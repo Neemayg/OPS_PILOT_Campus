@@ -22,20 +22,16 @@ pub struct EvidenceUploadRequest {
     pub metadata: Option<serde_json::Value>,
 }
 
-fn get_actor_info(headers: &HeaderMap) -> (String, String) {
-    let actor_id = headers
+async fn resolve_actor_info(pool: &DbPool, headers: &HeaderMap) -> (String, String) {
+    let raw_actor_id = headers
         .get("x-actor-id")
         .and_then(|h| h.to_str().ok())
-        .unwrap_or("tech-hvac-01")
-        .to_string();
+        .unwrap_or("tech-hvac-01");
 
-    let actor_authority = headers
-        .get("x-actor-authority")
-        .and_then(|h| h.to_str().ok())
-        .unwrap_or("TECHNICIAN")
-        .to_string();
-
-    (actor_id, actor_authority)
+    match crate::workflow::user_service::UserService::resolve_actor(pool, raw_actor_id).await {
+        Ok(user) => (user.id, user.role),
+        Err(_) => (raw_actor_id.to_string(), "TECHNICIAN".to_string()),
+    }
 }
 
 pub async fn upload_evidence(
@@ -44,7 +40,7 @@ pub async fn upload_evidence(
     headers: HeaderMap,
     Json(payload): Json<EvidenceUploadRequest>,
 ) -> Result<Json<EvidenceResponse>, AppError> {
-    let (actor_id, _) = get_actor_info(&headers);
+    let (actor_id, _) = resolve_actor_info(&pool, &headers).await;
 
     let (file_bytes, filename, default_mime) = if let Some(b64) = &payload.content_base64 {
         let bytes = base64_decode(b64)?;

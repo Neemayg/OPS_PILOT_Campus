@@ -80,22 +80,20 @@ pub async fn evaluate_policy(
     let is_tier3_action =
         raw_signal_lower.contains("chemical") || raw_signal_lower.contains("electrical hazard");
 
-    let actor_id = headers
+    let raw_actor_id = headers
         .get("x-actor-id")
         .and_then(|h| h.to_str().ok())
         .unwrap_or_else(|| {
             incident
                 .reporter_id
                 .as_deref()
-                .unwrap_or("system:anonymous")
-        })
-        .to_string();
+                .unwrap_or("supervisor-01")
+        });
 
-    let actor_authority = headers
-        .get("x-actor-authority")
-        .and_then(|h| h.to_str().ok())
-        .unwrap_or("SUPERVISOR")
-        .to_string();
+    let (actor_id, actor_authority) = match crate::workflow::user_service::UserService::resolve_actor(&pool, raw_actor_id).await {
+        Ok(u) => (u.id, u.role),
+        Err(_) => (raw_actor_id.to_string(), "SUPERVISOR".to_string()),
+    };
 
     let input = PolicyEvaluationInput {
         incident_id: id.clone(),
