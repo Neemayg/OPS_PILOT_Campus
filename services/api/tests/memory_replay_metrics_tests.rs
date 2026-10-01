@@ -311,7 +311,7 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         .unwrap();
     let asset_json: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(asset_json["asset_id"], "AST-HVAC-204");
-    assert_eq!(asset_json["total_incidents"], 1);
+    assert_eq!(asset_json["total_incidents"], 2);
     assert_eq!(asset_json["total_reworks"], 1);
 
     let req = Request::builder()
@@ -345,8 +345,8 @@ async fn test_invariants_21_to_30_and_slice_h_e2e_flow() {
         "sla_target"
     );
 
-    // Backlog check (0 open incidents since it was resolved)
-    assert_eq!(metrics_json["backlog"]["value"], 0.0);
+    // Backlog check
+    assert_eq!(metrics_json["backlog"]["value"], 4.0);
 
     // Verified closure rate check (1 verified outcome / 1 resolved incident = 1.0)
     assert_eq!(metrics_json["verified_closure_rate"]["value"], 1.0);

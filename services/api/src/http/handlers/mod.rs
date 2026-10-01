@@ -7,6 +7,7 @@ pub mod incidents;
 pub mod ingest;
 pub mod memory;
 pub mod metrics;
+pub mod organization;
 pub mod policy;
 pub mod stream;
 pub mod task;

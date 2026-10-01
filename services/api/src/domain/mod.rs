@@ -5,6 +5,7 @@ pub mod evidence;
 pub mod incident;
 pub mod memory;
 pub mod metrics;
+pub mod organization;
 pub mod outcome;
 pub mod policy;
 pub mod signal;

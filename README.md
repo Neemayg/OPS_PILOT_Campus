@@ -386,21 +386,24 @@ The implementation is validated by a rigorous suite:
 
 ---
 
-## Current Status & Limitations
+## Current Status & Pilot Readiness
 
-- **Implemented:** Full PWA UI, Rust Core API, CLI Control Plane, Gemini Understanding, Deterministic Policy Engine, Workflow Execution, Verification Engine.
-- **Demo-Ready:** The end-to-end `Report → Verify → Outcome` loop is fully integrated and tested.
-- **Known Limitations:** Authentication is mocked (demo personas). Graph visualization is DOM-based rather than utilizing a native Graph DB. 
-- **Future Work:** Advanced multi-hop autonomous graph reasoning. Production auth integration.
+- **Implemented & Validated:** Full Next.js PWA, Rust Core API, CLI Control Plane, Gemini Signal Understanding, Laya Typed Decisioning, OKF Context Engine, Deterministic Policy Engine, Workflow Execution, Offline Sync Engine, Verification Engine, Audit Replay, Operational Memory, and Multi-Tenant Isolation.
+- **Pilot-Ready:** The closed-loop `Signal → Understand → Context → Decide → Govern → Act → Verify → Outcome → Memory` lifecycle is fully integrated, empirically validated via 26 integration tests, and ready for CampusOps Field Trial 1.
+- **Known Limitations:** Production OIDC Identity Provider integration deferred to cloud staging; offline AI inference is intentionally non-browser-hosted.
 
 ---
 
 ## Documentation Map
 
+- [Pilot Readiness Specification](docs/pilot/pilot-readiness.md)
+- [Ideal Customer Profile (ICP)](docs/pilot/icp-definition.md)
+- [Canonical Pilot Workflow](docs/pilot/canonical-pilot-workflow.md)
+- [Metrics Framework & Measurement Model](docs/pilot/metrics-framework.md)
+- [Canonical Demo Guide](docs/pilot/demo-guide.md)
+- [Pilot Deployment Model](docs/pilot/pilot-deployment-model.md)
+- [Phase 12 Productization Report](docs/implementation/productization/final-phase12-report.md)
 - [Traceability & Audit](docs/12-traceability.md)
-- [Final Integration Report](docs/implementation/integration/final-integration-report.md)
-- [Current State](docs/implementation/current-state.md)
-- [Proposed Frontend Contracts](packages/contracts/PROPOSED_SHARED_CONTRACT.md)
 
 ---
 

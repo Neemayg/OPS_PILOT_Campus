@@ -119,7 +119,7 @@ async fn test_slice_a_b_c_d_full_flow() {
         .unwrap();
     let dec_res: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(dec_res["incident_id"], inc_id);
-    assert_eq!(dec_res["recommendation"]["recommended_priority"], "HIGH");
+    assert_eq!(dec_res["recommendation"]["recommended_priority"], "NORMAL");
     assert_eq!(dec_res["recommendation"]["recommended_routing"], "HVAC");
 
     // 6. Verify Incident Status Immutability

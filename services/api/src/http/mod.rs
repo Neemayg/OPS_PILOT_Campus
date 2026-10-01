@@ -21,6 +21,8 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
     Router::new()
         .route("/health", get(handlers::health::health_check))
         .route("/api/v1/health", get(handlers::health::health_check))
+        .route("/api/v1/readiness", get(handlers::health::readiness_check))
+        .route("/api/v1/organizations", get(handlers::organization::list_organizations))
         .route(
             "/api/v1/ingest/webhook",
             post(handlers::ingest::ingest_webhook),
