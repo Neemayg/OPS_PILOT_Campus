@@ -787,7 +787,7 @@ impl TaskWorkflowService {
         if assigned_to.is_some() {
             query.push_str(" AND assigned_to = ?");
         }
-        query.push_str(" ORDER BY created_at DESC");
+        query.push_str(" ORDER BY created_at DESC LIMIT 100");
 
         let mut q = sqlx::query_as::<_, (String,)>(&query);
         if let Some(inc) = incident_id {

@@ -109,7 +109,7 @@ pub async fn list_incidents(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
 ) -> Result<Json<Vec<IncidentResponse>>, AppError> {
     let incidents = sqlx::query_as::<_, Incident>(
-        "SELECT id, raw_signal, reporter_id, location_id, asset_id, status, created_at, updated_at FROM incidents ORDER BY created_at DESC",
+        "SELECT id, raw_signal, reporter_id, location_id, asset_id, status, created_at, updated_at FROM incidents ORDER BY created_at DESC LIMIT 100",
     )
     .fetch_all(&pool)
     .await?;
