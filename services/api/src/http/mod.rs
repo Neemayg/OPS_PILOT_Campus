@@ -28,6 +28,10 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             post(handlers::ingest::ingest_webhook),
         )
         .route(
+            "/api/v1/ingest/signals",
+            get(handlers::ingest::list_signals),
+        )
+        .route(
             "/api/v1/incidents",
             post(handlers::incidents::create_incident).get(handlers::incidents::list_incidents),
         )

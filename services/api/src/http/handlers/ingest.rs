@@ -168,3 +168,16 @@ pub async fn ingest_webhook(
         received_at: now,
     }))
 }
+
+pub async fn list_signals(
+    State((pool, _config)): State<(DbPool, Arc<Config>)>,
+) -> Result<Json<Vec<crate::domain::signal::SignalDetailResponse>>, AppError> {
+    let rows = sqlx::query_as::<_, IncomingSignalRow>(
+        "SELECT * FROM incoming_signals ORDER BY received_at DESC LIMIT 50"
+    )
+    .fetch_all(&pool)
+    .await?;
+
+    let responses = rows.into_iter().map(crate::domain::signal::SignalDetailResponse::from).collect();
+    Ok(Json(responses))
+}
