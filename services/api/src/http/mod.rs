@@ -212,6 +212,47 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
         .route("/api/v1/users/:id", get(handlers::user::get_user))
         .route("/api/v1/stream", get(handlers::stream::stream_events))
         .route("/api/v1/demo/reset", post(handlers::demo::reset_demo_data))
+        // Phase 18 — Decision Intelligence & Operational Optimization
+        .route(
+            "/api/v1/decision/overview",
+            get(handlers::decision_intelligence::get_decision_overview),
+        )
+        .route(
+            "/api/v1/decision/context/:incident_id",
+            get(handlers::decision_intelligence::get_decision_context),
+        )
+        .route(
+            "/api/v1/decision/routing",
+            get(handlers::decision_intelligence::list_routing_recommendations),
+        )
+        .route(
+            "/api/v1/decision/routing/:incident_id",
+            post(handlers::decision_intelligence::recommend_routing),
+        )
+        .route(
+            "/api/v1/decision/routing/:rec_id/decide",
+            post(handlers::decision_intelligence::record_routing_decision),
+        )
+        .route(
+            "/api/v1/decision/sla-dispatch/:incident_id",
+            post(handlers::decision_intelligence::recommend_sla_dispatch),
+        )
+        .route(
+            "/api/v1/decision/sla-dispatch",
+            get(handlers::decision_intelligence::list_sla_dispatch_recommendations),
+        )
+        .route(
+            "/api/v1/decision/what-if/:incident_id",
+            post(handlers::decision_intelligence::run_what_if),
+        )
+        .route(
+            "/api/v1/decision/workload",
+            get(handlers::decision_intelligence::get_workload_snapshot),
+        )
+        .route(
+            "/api/v1/decision/feedback",
+            get(handlers::decision_intelligence::list_decision_feedback),
+        )
         .layer(Extension(config))
         .layer(cors)
         .layer(TraceLayer::new_for_http())

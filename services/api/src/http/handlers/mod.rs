@@ -1,5 +1,6 @@
 pub mod context;
 pub mod decision;
+pub mod decision_intelligence;
 pub mod demo;
 pub mod evidence;
 pub mod health;

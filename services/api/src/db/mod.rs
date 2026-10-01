@@ -372,6 +372,100 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
             created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS ix_institutional_memories_entity ON institutional_memories (entity_type, entity_id);
+
+        CREATE TABLE IF NOT EXISTS decision_contexts (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            incident_raw_signal TEXT NOT NULL,
+            incident_priority TEXT NOT NULL DEFAULT 'P3',
+            sla_remaining_minutes INTEGER,
+            sla_risk_level TEXT NOT NULL DEFAULT 'NONE',
+            location_id TEXT,
+            asset_id TEXT,
+            asset_recurrence_count INTEGER NOT NULL DEFAULT 0,
+            asset_risk_level TEXT NOT NULL DEFAULT 'NORMAL',
+            assigned_technician_id TEXT,
+            assigned_technician_name TEXT,
+            assigned_technician_active_tasks INTEGER NOT NULL DEFAULT 0,
+            approval_required INTEGER NOT NULL DEFAULT 0,
+            policy_rule_ids TEXT NOT NULL DEFAULT '[]',
+            historical_resolution_minutes REAL,
+            recurrence_pattern_id TEXT,
+            assembled_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_decision_contexts_incident ON decision_contexts (incident_id);
+
+        CREATE TABLE IF NOT EXISTS routing_recommendations (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            recommended_assignee_id TEXT,
+            recommended_assignee_name TEXT,
+            recommended_team TEXT,
+            confidence REAL NOT NULL DEFAULT 0.0,
+            explanation TEXT NOT NULL,
+            alternatives TEXT NOT NULL DEFAULT '[]',
+            policy_constraint TEXT NOT NULL DEFAULT '',
+            requires_approval INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'PROPOSED',
+            accepted_by TEXT,
+            human_decision TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_routing_recs_incident ON routing_recommendations (incident_id);
+        CREATE INDEX IF NOT EXISTS ix_routing_recs_status ON routing_recommendations (status);
+
+        CREATE TABLE IF NOT EXISTS sla_dispatch_recommendations (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            sla_remaining_minutes INTEGER NOT NULL,
+            sla_target_minutes INTEGER NOT NULL,
+            risk_level TEXT NOT NULL,
+            recommended_action TEXT NOT NULL,
+            recommended_assignee_id TEXT,
+            reasoning TEXT NOT NULL,
+            evidence TEXT NOT NULL DEFAULT '[]',
+            policy_constraint TEXT NOT NULL DEFAULT '',
+            requires_approval INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'PROPOSED',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_sla_dispatch_incident ON sla_dispatch_recommendations (incident_id);
+
+        CREATE TABLE IF NOT EXISTS what_if_analyses (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            scenario_type TEXT NOT NULL,
+            scenario_description TEXT NOT NULL,
+            projected_consequences TEXT NOT NULL DEFAULT '[]',
+            projected_sla_risk TEXT NOT NULL DEFAULT 'UNKNOWN',
+            projected_workload_impact TEXT NOT NULL DEFAULT 'UNKNOWN',
+            policy_permissibility TEXT NOT NULL DEFAULT 'UNKNOWN',
+            blocking_constraints TEXT NOT NULL DEFAULT '[]',
+            confidence REAL NOT NULL DEFAULT 0.0,
+            important_notice TEXT NOT NULL DEFAULT 'THIS IS AN ANALYSIS ONLY. NO STATE WAS MODIFIED.',
+            requested_by TEXT NOT NULL,
+            analyzed_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_what_if_incident ON what_if_analyses (incident_id);
+
+        CREATE TABLE IF NOT EXISTS decision_feedback (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            recommendation_id TEXT NOT NULL,
+            recommendation_type TEXT NOT NULL,
+            recommended_action TEXT NOT NULL,
+            human_decision TEXT NOT NULL,
+            human_modified_to TEXT,
+            outcome TEXT,
+            resolution_minutes REAL,
+            sla_met INTEGER,
+            recorded_by TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_decision_feedback_incident ON decision_feedback (incident_id);
+        CREATE INDEX IF NOT EXISTS ix_decision_feedback_rec ON decision_feedback (recommendation_id);
+        
         "#,
     )
     .execute(pool)

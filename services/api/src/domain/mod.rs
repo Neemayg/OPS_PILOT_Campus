@@ -1,6 +1,7 @@
 pub mod audit;
 pub mod context;
 pub mod decision;
+pub mod decision_intelligence;
 pub mod evidence;
 pub mod incident;
 pub mod memory;

@@ -7,3 +7,4 @@ pub mod user_service;
 pub mod verification_service;
 pub mod predictive_service;
 pub mod automation_service;
+pub mod decision_intelligence_service;
