@@ -4,6 +4,7 @@ pub mod demo;
 pub mod evidence;
 pub mod health;
 pub mod incidents;
+pub mod ingest;
 pub mod memory;
 pub mod metrics;
 pub mod policy;

@@ -4,6 +4,7 @@ pub mod config;
 pub mod db;
 pub mod domain;
 pub mod errors;
+pub mod events;
 pub mod http;
 pub mod knowledge;
 pub mod policy;

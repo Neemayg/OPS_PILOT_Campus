@@ -296,6 +296,21 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
         CREATE INDEX IF NOT EXISTS ix_domain_events_event_type ON domain_events (event_type);
         CREATE INDEX IF NOT EXISTS ix_domain_events_aggregate ON domain_events (aggregate_type, aggregate_id);
         CREATE INDEX IF NOT EXISTS ix_domain_events_correlation_id ON domain_events (correlation_id);
+
+        CREATE TABLE IF NOT EXISTS incoming_signals (
+            id TEXT PRIMARY KEY,
+            source TEXT NOT NULL,
+            source_event_id TEXT NOT NULL,
+            raw_content TEXT NOT NULL,
+            normalized_payload TEXT NOT NULL,
+            location_id TEXT,
+            asset_id TEXT,
+            status TEXT NOT NULL,
+            incident_id TEXT,
+            received_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_incoming_signals_source ON incoming_signals (source, source_event_id);
+        CREATE INDEX IF NOT EXISTS ix_incoming_signals_status ON incoming_signals (status);
         "#,
     )
     .execute(pool)

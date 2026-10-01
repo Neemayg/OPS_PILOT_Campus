@@ -80,9 +80,24 @@ export default function TaskDetailPage() {
       setTask(t)
       // Also load evidence list
       const ev = await EvidenceApi.list(taskId)
-      setEvidence(Array.isArray(ev) ? ev : (ev as any)?.evidence || [])
+      const serverEvidence = Array.isArray(ev) ? ev : (ev as any)?.evidence || []
+      
+      // Merge with locally cached evidence
+      const { getCachedEvidence, cacheEvidence } = await import("@/lib/offlineSync")
+      const localEv = getCachedEvidence(taskId)
+      const mergedEv = [...serverEvidence, ...localEv.filter((le: any) => !serverEvidence.some((se: any) => se.id === le.id))]
+      setEvidence(mergedEv)
+      cacheEvidence(taskId, mergedEv)
     } catch (e) {
-      if (isApiError(e) && e.status === 404) {
+      // Fallback to offline cached task & evidence if network is unavailable
+      const { getCachedTasks, getCachedEvidence } = await import("@/lib/offlineSync")
+      const cachedTasks = getCachedTasks()
+      const cachedTask = cachedTasks.find((ct: any) => ct.id === taskId)
+      if (cachedTask) {
+        setTask(cachedTask)
+        setEvidence(getCachedEvidence(taskId))
+        setError(null)
+      } else if (isApiError(e) && e.status === 404) {
         router.push("/app/technician")
       } else {
         setError(isApiError(e) ? e.message : "Could not load task from backend.")
@@ -95,7 +110,7 @@ export default function TaskDetailPage() {
   useEffect(() => { fetchTask() }, [fetchTask])
 
   // ------------------------------------------------------------------
-  // Actions — all go through backend; refetch after confirmation
+  // Actions — attempt backend first; queue offline operation on network failure
   // ------------------------------------------------------------------
   const doAction = async (action: "start" | "complete") => {
     if (!task) return
@@ -108,9 +123,16 @@ export default function TaskDetailPage() {
       }
       await fetchTask()                // refetch authoritative state
     } catch (e) {
-      alert(isApiError(e)
-        ? `Action failed (${e.status}): ${e.message}`
-        : "Action failed — backend may have rejected this transition.")
+      if (!isApiError(e)) {
+        // Network offline — queue operation locally
+        const { queueOfflineOperation } = await import("@/lib/offlineSync")
+        const opType = action === "start" ? "START_TASK" : "COMPLETE_TASK"
+        queueOfflineOperation(opType, taskId, { actor: DEMO_ACTOR })
+        setTask((prev) => prev ? { ...prev, status: action === "start" ? "IN_PROGRESS" : "COMPLETED" } : null)
+        alert(`Network unavailable. Task ${action} action queued locally (Pending Sync).`)
+      } else {
+        alert(`Action failed (${e.status}): ${e.message}`)
+      }
     } finally {
       setActionLoading(null)
     }
@@ -125,7 +147,29 @@ export default function TaskDetailPage() {
       setShowEvidenceModal(false)
       await fetchTask()                // refetch to get updated evidence list
     } catch (e) {
-      alert(isApiError(e) ? e.message : "Evidence submission failed.")
+      if (!isApiError(e)) {
+        // Network offline — queue evidence locally
+        const { queueOfflineOperation } = await import("@/lib/offlineSync")
+        queueOfflineOperation("SUBMIT_EVIDENCE", taskId, {
+          evidence_type: "Note",
+          actor: DEMO_ACTOR,
+          notes: evidenceNote
+        })
+        const newLocalEv = {
+          id: `ev-local-${Date.now()}`,
+          task_id: taskId,
+          evidence_type: "Note",
+          submitted_by: DEMO_ACTOR,
+          notes: evidenceNote,
+          created_at: new Date().toISOString(),
+        }
+        setEvidence((prev) => [...prev, newLocalEv])
+        setEvidenceNote("")
+        setShowEvidenceModal(false)
+        alert("Network unavailable. Evidence saved locally on device (Pending Sync).")
+      } else {
+        alert(isApiError(e) ? e.message : "Evidence submission failed.")
+      }
     } finally {
       setUploadingEvidence(false)
     }

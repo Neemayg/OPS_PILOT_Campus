@@ -17,13 +17,44 @@ export function Topbar() {
   }, [])
 
   const [backendLive, setBackendLive] = useState<boolean | null>(null)
+  const [pendingSyncCount, setPendingSyncCount] = useState<number>(0)
+  const [hasConflicts, setHasConflicts] = useState<boolean>(false)
+  const [isSyncing, setIsSyncing] = useState<boolean>(false)
 
   useEffect(() => {
     // Check backend health status on mount
     fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/health`, { method: "GET" })
       .then(res => setBackendLive(res.ok))
       .catch(() => setBackendLive(false))
+
+    // Import offline sync dynamically or listen for events
+    const handleSyncStatus = (e: any) => {
+      if (e.detail) {
+        setPendingSyncCount(e.detail.pendingCount || 0)
+        setHasConflicts(e.detail.hasConflicts || false)
+      }
+    }
+    window.addEventListener("opspilot:sync_status", handleSyncStatus)
+
+    // Initial check
+    import("@/lib/offlineSync").then(m => {
+      const pending = m.getPendingOperations()
+      setPendingSyncCount(pending.filter(op => op.syncState === "PENDING_SYNC" || op.syncState === "FAILED").length)
+      setHasConflicts(pending.some(op => op.syncState === "CONFLICT"))
+    }).catch(() => {})
+
+    return () => window.removeEventListener("opspilot:sync_status", handleSyncStatus)
   }, [])
+
+  const triggerSync = async () => {
+    setIsSyncing(true)
+    try {
+      const m = await import("@/lib/offlineSync")
+      await m.drainSyncQueue()
+    } finally {
+      setIsSyncing(false)
+    }
+  }
 
   return (
     <header className="h-16 flex items-center justify-between border-b border-border bg-canvas px-4 sm:px-6 lg:px-8">
@@ -43,7 +74,26 @@ export function Topbar() {
         {backendLive === false && (
           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-amber-100 text-amber-800 border border-amber-300" title="Using local standalone demo adapter — Rust backend offline">
             <span className="h-2 w-2 rounded-full bg-amber-500"></span>
-            DEMO FALLBACK
+            OFFLINE / DEMO
+          </span>
+        )}
+
+        {pendingSyncCount > 0 && (
+          <button
+            onClick={triggerSync}
+            disabled={isSyncing}
+            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-blue-100 text-blue-800 border border-blue-300 hover:bg-blue-200 transition-colors"
+            title="Click to drain pending offline operations"
+          >
+            <span className={`h-2 w-2 rounded-full bg-blue-500 ${isSyncing ? "animate-ping" : ""}`}></span>
+            {isSyncing ? "SYNCING..." : `PENDING SYNC (${pendingSyncCount})`}
+          </button>
+        )}
+
+        {hasConflicts && (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium bg-red-100 text-red-800 border border-red-300" title="Conflicts detected during offline synchronization">
+            <span className="h-2 w-2 rounded-full bg-red-500"></span>
+            CONFLICT DETECTED
           </span>
         )}
       </div>

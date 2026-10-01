@@ -34,9 +34,21 @@ export default function TechnicianHome() {
     try {
       // Query tasks assigned to canonical technician from backend API
       const data = await TaskApi.list({ assigned_to: techId })
-      setTasks(Array.isArray(data) ? data : (data as { tasks: BackendTask[] }).tasks || [])
+      const fetched = Array.isArray(data) ? data : (data as { tasks: BackendTask[] }).tasks || []
+      setTasks(fetched)
+      
+      // Cache tasks locally for offline use
+      import("@/lib/offlineSync").then(m => m.cacheTasks(fetched)).catch(() => {})
     } catch (e) {
-      setError(isApiError(e) ? e.message : "Could not load technician tasks from backend.")
+      // Fallback to offline cached tasks if network is unavailable
+      const { getCachedTasks } = await import("@/lib/offlineSync")
+      const cached = getCachedTasks()
+      if (cached.length > 0) {
+        setTasks(cached)
+        setError(null)
+      } else {
+        setError(isApiError(e) ? e.message : "Could not load technician tasks from backend.")
+      }
     } finally { setLoading(false) }
   }
 

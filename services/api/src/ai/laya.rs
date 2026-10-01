@@ -82,7 +82,7 @@ impl LayaClient {
             routing, priority
         );
 
-        Ok(RecommendationPayload {
+        let rec = RecommendationPayload {
             decision_id,
             recommended_priority: priority.to_string(),
             recommended_routing: routing.to_string(),
@@ -90,6 +90,28 @@ impl LayaClient {
             escalation_level: escalation.to_string(),
             confidence,
             reasoning,
-        })
+        };
+
+        validate_recommendation_payload(&rec)?;
+        Ok(rec)
     }
+}
+
+pub fn validate_recommendation_payload(rec: &RecommendationPayload) -> Result<(), AppError> {
+    let valid_priorities = ["LOW", "NORMAL", "HIGH", "CRITICAL"];
+    if !valid_priorities.contains(&rec.recommended_priority.as_str()) {
+        return Err(AppError::UnprocessableEntity(format!(
+            "Invalid decision priority: {}",
+            rec.recommended_priority
+        )));
+    }
+
+    if rec.confidence < 0.0 || rec.confidence > 1.0 {
+        return Err(AppError::UnprocessableEntity(format!(
+            "Invalid confidence score: {}",
+            rec.confidence
+        )));
+    }
+
+    Ok(())
 }

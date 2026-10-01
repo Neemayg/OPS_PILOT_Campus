@@ -7,6 +7,7 @@ pub mod memory;
 pub mod metrics;
 pub mod outcome;
 pub mod policy;
+pub mod signal;
 pub mod task;
 pub mod understanding;
 pub mod user;
