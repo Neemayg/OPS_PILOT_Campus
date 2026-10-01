@@ -253,6 +253,94 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             "/api/v1/decision/feedback",
             get(handlers::decision_intelligence::list_decision_feedback),
         )
+        // Phase 19 — Operational Learning & Continuous Improvement
+        .route(
+            "/api/v1/learning/overview",
+            get(handlers::learning::get_learning_overview),
+        )
+        .route(
+            "/api/v1/learning/feedback",
+            post(handlers::learning::submit_feedback),
+        )
+        .route(
+            "/api/v1/learning/journey/:incident_id",
+            get(handlers::learning::get_decision_journey),
+        )
+        .route(
+            "/api/v1/learning/quality",
+            get(handlers::learning::list_quality_metrics),
+        )
+        .route(
+            "/api/v1/learning/signals",
+            get(handlers::learning::list_learning_signals),
+        )
+        .route(
+            "/api/v1/learning/proposals",
+            get(handlers::learning::list_proposals).post(handlers::learning::create_proposal),
+        )
+        .route(
+            "/api/v1/learning/proposals/:id/review",
+            post(handlers::learning::review_proposal),
+        )
+        .route(
+            "/api/v1/learning/configurations",
+            get(handlers::learning::list_configurations),
+        )
+        .route(
+            "/api/v1/learning/configurations/:id/rollback",
+            post(handlers::learning::rollback_configuration),
+        )
+        .route(
+            "/api/v1/learning/model-eval/run",
+            post(handlers::learning::run_model_eval),
+        )
+        .route(
+            "/api/v1/learning/experiments",
+            get(handlers::learning::list_experiments).post(handlers::learning::create_experiment),
+        )
+        .route(
+            "/api/v1/learning/offline-sync",
+            post(handlers::learning::sync_offline_feedback),
+        )
+        // Phase 20 — Cross-Signal Correlation & Incident Fusion
+        .route(
+            "/api/v1/correlation/overview",
+            get(handlers::correlation::get_correlation_overview),
+        )
+        .route(
+            "/api/v1/correlation/evaluate",
+            post(handlers::correlation::evaluate_correlation),
+        )
+        .route(
+            "/api/v1/correlation/fuse",
+            post(handlers::correlation::fuse_incidents),
+        )
+        .route(
+            "/api/v1/correlation/review",
+            post(handlers::correlation::review_fusion_proposal),
+        )
+        .route(
+            "/api/v1/correlation/clusters",
+            get(handlers::correlation::list_event_clusters),
+        )
+        .route(
+            "/api/v1/correlation/clusters/:id/hypothesis",
+            post(handlers::correlation::propose_root_cause),
+        )
+        .route(
+            "/api/v1/correlation/timeline/:incident_id",
+            get(handlers::correlation::get_correlation_timeline),
+        )
+        .route(
+            "/api/v1/correlation/what-if",
+            post(handlers::correlation::run_what_if_correlation),
+        )
+        .route(
+            "/api/v1/correlation/metrics",
+            get(handlers::correlation::get_correlation_metrics),
+        )
+
+
         .layer(Extension(config))
         .layer(cors)
         .layer(TraceLayer::new_for_http())

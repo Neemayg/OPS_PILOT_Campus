@@ -8,3 +8,7 @@ pub mod verification_service;
 pub mod predictive_service;
 pub mod automation_service;
 pub mod decision_intelligence_service;
+pub mod learning_service;
+pub mod correlation_service;
+
+

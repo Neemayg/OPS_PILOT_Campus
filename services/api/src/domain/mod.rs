@@ -16,3 +16,7 @@ pub mod user;
 pub mod verification;
 pub mod predictive;
 pub mod automation;
+pub mod learning;
+pub mod correlation;
+
+

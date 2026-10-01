@@ -465,7 +465,225 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
         );
         CREATE INDEX IF NOT EXISTS ix_decision_feedback_incident ON decision_feedback (incident_id);
         CREATE INDEX IF NOT EXISTS ix_decision_feedback_rec ON decision_feedback (recommendation_id);
-        
+
+        -- Phase 19: Operational Learning & Continuous Improvement
+        CREATE TABLE IF NOT EXISTS learning_feedback_records (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            recommendation_type TEXT NOT NULL,
+            ai_recommendation TEXT NOT NULL,
+            human_decision TEXT NOT NULL,
+            human_modified_choice TEXT,
+            reason_code TEXT,
+            reason_notes TEXT,
+            execution_result TEXT,
+            verification_result TEXT,
+            final_outcome TEXT,
+            resolution_time_minutes REAL,
+            model_version TEXT NOT NULL DEFAULT 'gemini-1.5-pro',
+            prompt_version TEXT NOT NULL DEFAULT 'v1.4',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            recorded_by TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_learning_feedback_incident ON learning_feedback_records (incident_id);
+        CREATE INDEX IF NOT EXISTS ix_learning_feedback_tenant ON learning_feedback_records (tenant_id);
+
+        CREATE TABLE IF NOT EXISTS recommendation_quality_metrics (
+            id TEXT PRIMARY KEY,
+            target_name TEXT NOT NULL UNIQUE,
+            total_recommendations INTEGER NOT NULL DEFAULT 0,
+            accepted_count INTEGER NOT NULL DEFAULT 0,
+            modified_count INTEGER NOT NULL DEFAULT 0,
+            rejected_count INTEGER NOT NULL DEFAULT 0,
+            fallback_count INTEGER NOT NULL DEFAULT 0,
+            human_correction_count INTEGER NOT NULL DEFAULT 0,
+            acceptance_rate REAL NOT NULL DEFAULT 0.0,
+            modification_rate REAL NOT NULL DEFAULT 0.0,
+            rejection_rate REAL NOT NULL DEFAULT 0.0,
+            avg_resolution_minutes REAL NOT NULL DEFAULT 0.0,
+            sla_adherence_rate REAL NOT NULL DEFAULT 0.0,
+            avg_latency_ms REAL NOT NULL DEFAULT 120.0,
+            last_updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS learning_signals (
+            id TEXT PRIMARY KEY,
+            signal_type TEXT NOT NULL,
+            description TEXT NOT NULL,
+            affected_workflow TEXT NOT NULL,
+            frequency INTEGER NOT NULL DEFAULT 1,
+            observation_window_days INTEGER NOT NULL DEFAULT 30,
+            confidence REAL NOT NULL DEFAULT 0.85,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS improvement_proposals (
+            id TEXT PRIMARY KEY,
+            signal_id TEXT,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            evidence TEXT NOT NULL,
+            affected_workflow TEXT NOT NULL,
+            frequency INTEGER NOT NULL DEFAULT 1,
+            observation_window TEXT NOT NULL DEFAULT '30d',
+            confidence REAL NOT NULL DEFAULT 0.85,
+            supporting_records TEXT NOT NULL DEFAULT '[]',
+            recommended_improvement TEXT NOT NULL,
+            expected_effect TEXT NOT NULL,
+            risk_score REAL NOT NULL DEFAULT 0.1,
+            status TEXT NOT NULL DEFAULT 'PENDING',
+            reviewed_by TEXT,
+            reviewed_at TEXT,
+            review_notes TEXT,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_improvement_proposals_status ON improvement_proposals (status);
+
+        CREATE TABLE IF NOT EXISTS versioned_configurations (
+            id TEXT PRIMARY KEY,
+            config_key TEXT NOT NULL,
+            category TEXT NOT NULL,
+            config_value TEXT NOT NULL,
+            version INTEGER NOT NULL DEFAULT 1,
+            proposal_id TEXT,
+            approved_by TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'ACTIVE',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS model_eval_suites (
+            id TEXT PRIMARY KEY,
+            suite_name TEXT NOT NULL,
+            model_provider TEXT NOT NULL,
+            model_version TEXT NOT NULL,
+            prompt_version TEXT NOT NULL,
+            baseline_version TEXT NOT NULL,
+            total_cases INTEGER NOT NULL,
+            passed_cases INTEGER NOT NULL,
+            failed_cases INTEGER NOT NULL,
+            accuracy_score REAL NOT NULL,
+            latency_ms REAL NOT NULL,
+            regression_detected INTEGER NOT NULL DEFAULT 0,
+            evaluation_metrics TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS decision_experiments (
+            id TEXT PRIMARY KEY,
+            experiment_name TEXT NOT NULL,
+            strategy_a TEXT NOT NULL,
+            strategy_b TEXT NOT NULL,
+            traffic_split REAL NOT NULL DEFAULT 0.5,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            status TEXT NOT NULL DEFAULT 'ACTIVE',
+            metrics_a TEXT NOT NULL DEFAULT '{}',
+            metrics_b TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS offline_feedback_queue (
+            id TEXT PRIMARY KEY,
+            device_id TEXT NOT NULL,
+            incident_id TEXT NOT NULL,
+            feedback_payload TEXT NOT NULL,
+            sync_status TEXT NOT NULL DEFAULT 'PENDING',
+            synced_at TEXT,
+            created_at TEXT NOT NULL
+        );
+
+        -- Phase 20: Cross-Signal Correlation & Incident Fusion
+        CREATE TABLE IF NOT EXISTS signal_correlations (
+            id TEXT PRIMARY KEY,
+            primary_signal_id TEXT NOT NULL,
+            secondary_signal_id TEXT NOT NULL,
+            primary_incident_id TEXT,
+            secondary_incident_id TEXT,
+            correlation_state TEXT NOT NULL DEFAULT 'POSSIBLE_CORRELATION',
+            overall_confidence REAL NOT NULL DEFAULT 0.0,
+            factor_scores TEXT NOT NULL DEFAULT '[]',
+            reasoning TEXT NOT NULL,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_correlations_state ON signal_correlations (correlation_state);
+        CREATE INDEX IF NOT EXISTS ix_correlations_tenant ON signal_correlations (tenant_id);
+
+        CREATE TABLE IF NOT EXISTS fused_incidents (
+            id TEXT PRIMARY KEY,
+            primary_incident_id TEXT NOT NULL,
+            fused_title TEXT NOT NULL,
+            fused_description TEXT NOT NULL,
+            affected_asset_id TEXT,
+            location_id TEXT,
+            priority TEXT NOT NULL DEFAULT 'P3',
+            status TEXT NOT NULL DEFAULT 'FUSED',
+            signal_count INTEGER NOT NULL DEFAULT 1,
+            source_channels TEXT NOT NULL DEFAULT '[]',
+            source_signals TEXT NOT NULL DEFAULT '[]',
+            correlation_confidence REAL NOT NULL DEFAULT 0.0,
+            governance_status TEXT NOT NULL DEFAULT 'AUTO_FUSED',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_fused_incidents_primary ON fused_incidents (primary_incident_id);
+
+        CREATE TABLE IF NOT EXISTS event_clusters (
+            id TEXT PRIMARY KEY,
+            cluster_name TEXT NOT NULL,
+            primary_subsystem TEXT NOT NULL,
+            location_id TEXT NOT NULL,
+            active_incident_ids TEXT NOT NULL DEFAULT '[]',
+            total_signals INTEGER NOT NULL DEFAULT 0,
+            source_channels TEXT NOT NULL DEFAULT '[]',
+            affected_assets TEXT NOT NULL DEFAULT '[]',
+            first_signal_at TEXT NOT NULL,
+            last_signal_at TEXT NOT NULL,
+            risk_level TEXT NOT NULL DEFAULT 'MEDIUM',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org'
+        );
+
+        CREATE TABLE IF NOT EXISTS root_cause_hypotheses (
+            id TEXT PRIMARY KEY,
+            cluster_id TEXT NOT NULL,
+            hypothesis_title TEXT NOT NULL,
+            rationale TEXT NOT NULL,
+            supporting_evidence TEXT NOT NULL DEFAULT '[]',
+            confidence_score REAL NOT NULL DEFAULT 0.8,
+            recommended_action TEXT NOT NULL,
+            requires_independent_verification INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS correlation_feedback (
+            id TEXT PRIMARY KEY,
+            correlation_id TEXT NOT NULL,
+            human_decision TEXT NOT NULL,
+            reviewed_by TEXT NOT NULL,
+            notes TEXT,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS correlation_metrics (
+            id TEXT PRIMARY KEY,
+            total_correlations_evaluated INTEGER NOT NULL DEFAULT 0,
+            total_fused_incidents INTEGER NOT NULL DEFAULT 0,
+            correlation_rate REAL NOT NULL DEFAULT 0.0,
+            fusion_rate REAL NOT NULL DEFAULT 0.0,
+            false_merge_rate REAL NOT NULL DEFAULT 0.0,
+            missed_correlation_rate REAL NOT NULL DEFAULT 0.0,
+            human_confirmation_rate REAL NOT NULL DEFAULT 0.0,
+            human_rejection_rate REAL NOT NULL DEFAULT 0.0,
+            avg_signals_per_fused_incident REAL NOT NULL DEFAULT 1.0,
+            avg_triage_time_reduction_pct REAL NOT NULL DEFAULT 0.0,
+            last_updated_at TEXT NOT NULL
+        );
         "#,
     )
     .execute(pool)
@@ -473,3 +691,5 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
 
     Ok(())
 }
+
+
