@@ -10,6 +10,12 @@ pub struct Config {
     pub gemini_project_ids: Vec<String>,
     pub laya_service_url: String,
     pub knowledge_base_dir: String,
+    pub auth_mode: String,
+    pub oidc_issuer: String,
+    pub oidc_audience: String,
+    pub oidc_secret: String,
+    pub whatsapp_verify_token: String,
+    pub whatsapp_app_secret: String,
 }
 
 impl Config {
@@ -43,6 +49,19 @@ impl Config {
         let knowledge_base_dir =
             env::var("KNOWLEDGE_BASE_DIR").unwrap_or_else(|_| "../../knowledge/okf".to_string());
 
+        let auth_mode = env::var("OPSPILOT_AUTH_MODE").unwrap_or_else(|_| "demo".to_string());
+        let oidc_issuer = env::var("OIDC_ISSUER")
+            .unwrap_or_else(|_| "https://auth.opspilot.internal/realms/opspilot".to_string());
+        let oidc_audience =
+            env::var("OIDC_AUDIENCE").unwrap_or_else(|_| "opspilot-api".to_string());
+        let oidc_secret = env::var("OIDC_SECRET")
+            .unwrap_or_else(|_| "opspilot-production-oidc-secret-key-2026".to_string());
+
+        let whatsapp_verify_token = env::var("WHATSAPP_VERIFY_TOKEN")
+            .unwrap_or_else(|_| "opspilot-whatsapp-verify-token".to_string());
+        let whatsapp_app_secret = env::var("WHATSAPP_APP_SECRET")
+            .unwrap_or_else(|_| "opspilot-whatsapp-app-secret-2026".to_string());
+
         Config {
             database_url,
             host,
@@ -52,6 +71,12 @@ impl Config {
             gemini_project_ids,
             laya_service_url,
             knowledge_base_dir,
+            auth_mode,
+            oidc_issuer,
+            oidc_audience,
+            oidc_secret,
+            whatsapp_verify_token,
+            whatsapp_app_secret,
         }
     }
 }

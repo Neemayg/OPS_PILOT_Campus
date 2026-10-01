@@ -311,6 +311,67 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
         );
         CREATE INDEX IF NOT EXISTS ix_incoming_signals_source ON incoming_signals (source, source_event_id);
         CREATE INDEX IF NOT EXISTS ix_incoming_signals_status ON incoming_signals (status);
+
+        CREATE TABLE IF NOT EXISTS proactive_recommendations (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            supporting_evidence TEXT NOT NULL,
+            affected_entity_id TEXT NOT NULL,
+            affected_entity_type TEXT NOT NULL,
+            confidence REAL NOT NULL,
+            model_version TEXT NOT NULL,
+            policy_implication TEXT NOT NULL,
+            status TEXT NOT NULL,
+            category_tag TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_proactive_recommendations_status ON proactive_recommendations (status);
+
+        CREATE TABLE IF NOT EXISTS automation_rules (
+            id TEXT PRIMARY KEY,
+            rule_name TEXT NOT NULL,
+            automation_level TEXT NOT NULL,
+            trigger_condition TEXT NOT NULL,
+            policy_rule_id TEXT NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS automation_executions (
+            id TEXT PRIMARY KEY,
+            idempotency_key TEXT NOT NULL UNIQUE,
+            rule_id TEXT NOT NULL,
+            recommendation_id TEXT NOT NULL,
+            automation_level TEXT NOT NULL,
+            affected_entity_type TEXT NOT NULL,
+            affected_entity_id TEXT NOT NULL,
+            policy_evaluation_id TEXT,
+            task_id TEXT,
+            status TEXT NOT NULL,
+            triggered_by TEXT NOT NULL,
+            approved_by TEXT,
+            evidence_summary TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_automation_executions_status ON automation_executions (status);
+        CREATE INDEX IF NOT EXISTS ix_automation_executions_idempotency ON automation_executions (idempotency_key);
+
+        CREATE TABLE IF NOT EXISTS institutional_memories (
+            id TEXT PRIMARY KEY,
+            entity_type TEXT NOT NULL,
+            entity_id TEXT NOT NULL,
+            intervention_type TEXT NOT NULL,
+            status TEXT NOT NULL,
+            incidents_resolved TEXT NOT NULL,
+            sops_referenced TEXT NOT NULL,
+            details TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_institutional_memories_entity ON institutional_memories (entity_type, entity_id);
         "#,
     )
     .execute(pool)

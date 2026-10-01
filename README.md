@@ -34,16 +34,20 @@
 | **Product** | OpsPilot |
 | **Team** | Synapse Innovators |
 | **Members** | Neemay Gupta, Lakshay Sharma |
-| **Primary Domain** | Physical-world / Campus Operations |
+| **Phase Status** | **Phase 16 — Predictive Operations & Command Center** |
+| **Command Center** | Unified Operations Overview (`/app`) with Proactive Risk Signals & Hotspots |
+| **Predictive Engine** | Deterministic Recurrence Engine, Asset Risk Scoring, SLA Risk Alerts |
+| **Production Identity** | OIDC / Keycloak Integration (`OPSPILOT_AUTH_MODE=oidc`) |
+| **Live Intake Adapters** | Customer Email, WhatsApp Business API, Custom Webhooks |
 | **Backend Core** | Rust (Axum, Tokio, SQLx) |
-| **Frontend** | Next.js PWA |
+| **Frontend** | Next.js PWA Operations Command Center (`/app`) |
 | **CLI** | Rust |
-| **AI Understanding** | Gemini |
+| **AI Understanding** | Gemini 2.0 Flash |
 | **AI Decision Engine** | Laya (Isolated Python Service) |
 | **Knowledge Model** | Open Knowledge Format (OKF) |
-| **Database** | PostgreSQL |
+| **Database** | PostgreSQL + PgBouncer |
 | **API Boundary** | Rust HTTP API |
-| **Interfaces** | PWA + CLI |
+| **Interfaces** | PWA + CLI + WhatsApp + Email |
 
 ---
 

@@ -18,13 +18,124 @@ pub struct IncomingSignalRow {
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WebhookIngestRequest {
-    pub source: String, // e.g. "Webhook", "Email", "Voice", "IoT", "PWA", "CLI"
+    pub source: String, // e.g. "Webhook", "Email", "WhatsApp", "Voice", "IoT", "PWA", "CLI"
     pub source_event_id: String,
     pub raw_content: String,
     pub location_id: Option<String>,
     pub asset_id: Option<String>,
     pub reporter_id: Option<String>,
     pub metadata: Option<Value>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct EmailAttachmentMetadata {
+    pub filename: String,
+    pub content_type: String,
+    pub size_bytes: u64,
+    pub hash_sha256: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct EmailIngestRequest {
+    pub message_id: String,
+    pub sender: String,
+    pub recipient: String,
+    pub subject: String,
+    pub body_text: String,
+    pub body_html: Option<String>,
+    pub received_at: Option<String>,
+    pub thread_id: Option<String>,
+    pub attachments: Option<Vec<EmailAttachmentMetadata>>,
+    pub organization_id: Option<String>,
+    pub location_id: Option<String>,
+    pub asset_id: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WhatsAppVerificationQuery {
+    #[serde(rename = "hub.mode")]
+    pub mode: Option<String>,
+    #[serde(rename = "hub.challenge")]
+    pub challenge: Option<String>,
+    #[serde(rename = "hub.verify_token")]
+    pub verify_token: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WhatsAppMediaRef {
+    pub id: String,
+    pub mime_type: Option<String>,
+    pub sha256: Option<String>,
+    pub filename: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WhatsAppMessageItem {
+    pub from: String,
+    pub id: String, // wamid
+    pub timestamp: String,
+    pub text: Option<Value>, // { body: "..." }
+    pub image: Option<WhatsAppMediaRef>,
+    pub document: Option<WhatsAppMediaRef>,
+    pub audio: Option<WhatsAppMediaRef>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WhatsAppValue {
+    pub messaging_product: Option<String>,
+    pub metadata: Option<Value>,
+    pub contacts: Option<Vec<Value>>,
+    pub messages: Option<Vec<WhatsAppMessageItem>>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WhatsAppChange {
+    pub value: WhatsAppValue,
+    pub field: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WhatsAppEntry {
+    pub id: String,
+    pub changes: Vec<WhatsAppChange>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct WhatsAppWebhookPayload {
+    pub object: String,
+    pub entry: Vec<WhatsAppEntry>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct IntakeMetricsFilter {
+    pub organization_id: Option<String>,
+    pub source: Option<String>,
+    pub start_time: Option<String>,
+    pub end_time: Option<String>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct IntakeErrorItem {
+    pub error_id: String,
+    pub source: String,
+    pub error_type: String,
+    pub message: String,
+    pub timestamp: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct IntakeMetricsResponse {
+    pub signals_received: u64,
+    pub signals_rejected: u64,
+    pub duplicate_signals: u64,
+    pub ai_processing_failures: u64,
+    pub unresolved_entities: u64,
+    pub human_corrections: u64,
+    pub incidents_created: u64,
+    pub median_time_to_triage_seconds: f64,
+    pub p95_time_to_triage_seconds: f64,
+    pub current_intake_errors: Vec<IntakeErrorItem>,
+    pub source_breakdown: std::collections::HashMap<String, u64>,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

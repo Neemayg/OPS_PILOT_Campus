@@ -1,13 +1,14 @@
 "use client"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { LayoutDashboard, AlertTriangle, ClipboardList, HardHat, Network, BarChart3, Leaf } from "lucide-react"
+import { LayoutDashboard, AlertTriangle, ClipboardList, HardHat, Network, BarChart3, Leaf, Radio } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const navigation = [
   { name: "Overview", href: "/app", icon: LayoutDashboard },
   { name: "Incidents", href: "/app/incidents", icon: AlertTriangle },
   { name: "Tasks", href: "/app/tasks", icon: ClipboardList },
+  { name: "Live Intake", href: "/app/intake", icon: Radio },
   { name: "Technician", href: "/app/technician", icon: HardHat },
   { name: "Graph", href: "/app/graph", icon: Network },
   { name: "Analytics", href: "/app/analytics", icon: BarChart3 },

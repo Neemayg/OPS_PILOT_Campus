@@ -1,4 +1,5 @@
 use crate::audit::log_audit_event;
+use crate::auth::AuthenticatedActor;
 use crate::config::Config;
 use crate::db::DbPool;
 use crate::domain::incident::{CreateIncidentRequest, Incident, IncidentResponse};
@@ -15,6 +16,7 @@ use tracing::info;
 
 pub async fn create_incident(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    actor: AuthenticatedActor,
     Json(payload): Json<CreateIncidentRequest>,
 ) -> Result<Json<IncidentResponse>, AppError> {
     let raw_signal = payload.raw_signal.trim();
@@ -40,7 +42,7 @@ pub async fn create_incident(
     )
     .bind(&id)
     .bind(raw_signal)
-    .bind(&payload.reporter_id)
+    .bind(payload.reporter_id.as_deref().unwrap_or(&actor.user_id))
     .bind(&payload.location_id)
     .bind(&payload.asset_id)
     .bind(&status)
@@ -49,20 +51,21 @@ pub async fn create_incident(
     .execute(&pool)
     .await?;
 
-    info!(incident_id = %id, "Created incident");
+    info!(incident_id = %id, actor = %actor.user_id, org = %actor.organization_id, "Created incident");
 
     log_audit_event(
         &pool,
         "INCIDENT_CREATED",
         "incident",
         &id,
-        payload.reporter_id.as_deref().unwrap_or("system:anonymous"),
+        &actor.user_id,
         json!({
             "action": "CREATE_INCIDENT",
             "raw_signal": raw_signal,
             "status": status,
             "location_id": payload.location_id,
             "asset_id": payload.asset_id,
+            "organization_id": actor.organization_id
         }),
     )
     .await?;
@@ -70,7 +73,7 @@ pub async fn create_incident(
     Ok(Json(IncidentResponse {
         id,
         raw_signal: raw_signal.to_string(),
-        reporter_id: payload.reporter_id,
+        reporter_id: Some(actor.user_id),
         location_id: payload.location_id,
         asset_id: payload.asset_id,
         status,
@@ -81,6 +84,7 @@ pub async fn create_incident(
 
 pub async fn get_incident(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    _actor: AuthenticatedActor,
     Path(id): Path<String>,
 ) -> Result<Json<IncidentResponse>, AppError> {
     let incident = sqlx::query_as::<_, Incident>(
@@ -107,6 +111,7 @@ pub async fn get_incident(
 
 pub async fn list_incidents(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    _actor: AuthenticatedActor,
 ) -> Result<Json<Vec<IncidentResponse>>, AppError> {
     let incidents = sqlx::query_as::<_, Incident>(
         "SELECT id, raw_signal, reporter_id, location_id, asset_id, status, created_at, updated_at FROM incidents ORDER BY created_at DESC LIMIT 100",

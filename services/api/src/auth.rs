@@ -1,9 +1,16 @@
+use crate::config::Config;
 use axum::{
     async_trait,
     extract::FromRequestParts,
     http::{header, request::Parts, StatusCode},
 };
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
+use sha2::Sha256;
+use std::sync::Arc;
+
+type HmacSha256 = Hmac<Sha256>;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AuthenticatedActor {
@@ -37,6 +44,133 @@ impl Default for AuthenticatedActor {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OidcJwtClaims {
+    pub sub: String,
+    pub name: Option<String>,
+    pub iss: String,
+    pub aud: String,
+    pub exp: u64,
+    pub nbf: Option<u64>,
+    pub org_id: Option<String>,
+    pub organization_id: Option<String>,
+    pub role: Option<String>,
+    pub roles: Option<Vec<String>>,
+    pub team: Option<String>,
+    pub active: Option<bool>,
+    pub disabled: Option<bool>,
+    pub scope: Option<String>,
+    pub permissions: Option<Vec<String>>,
+}
+
+/// Helper function to create signed test OIDC JWTs for integration testing
+pub fn create_test_oidc_token(
+    claims: &OidcJwtClaims,
+    secret: &str,
+) -> Result<String, String> {
+    let header_json = serde_json::json!({
+        "alg": "HS256",
+        "typ": "JWT"
+    });
+    let header_b64 = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&header_json).unwrap());
+    let claims_b64 = URL_SAFE_NO_PAD.encode(serde_json::to_vec(claims).unwrap());
+    let unsigned = format!("{}.{}", header_b64, claims_b64);
+
+    let mut mac = HmacSha256::new_from_slice(secret.as_bytes()).map_err(|e| e.to_string())?;
+    mac.update(unsigned.as_bytes());
+    let sig = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
+
+    Ok(format!("{}.{}", unsigned, sig))
+}
+
+pub fn verify_oidc_jwt(
+    token: &str,
+    expected_issuer: &str,
+    expected_audience: &str,
+    secret: &str,
+) -> Result<AuthenticatedActor, (StatusCode, String)> {
+    let parts: Vec<&str> = token.split('.').collect();
+    if parts.len() != 3 {
+        return Err((StatusCode::UNAUTHORIZED, "Invalid JWT format".to_string()));
+    }
+
+    let unsigned = format!("{}.{}", parts[0], parts[1]);
+    let provided_sig = parts[2];
+
+    // 1. Verify signature
+    let mut mac = HmacSha256::new_from_slice(secret.as_bytes())
+        .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "HMAC initialization failed".to_string()))?;
+    mac.update(unsigned.as_bytes());
+    let expected_sig = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
+
+    if provided_sig != expected_sig {
+        return Err((StatusCode::UNAUTHORIZED, "Invalid JWT signature".to_string()));
+    }
+
+    // 2. Decode claims
+    let claims_bytes = URL_SAFE_NO_PAD
+        .decode(parts[1])
+        .map_err(|_| (StatusCode::UNAUTHORIZED, "Invalid Base64 payload in JWT".to_string()))?;
+
+    let claims: OidcJwtClaims = serde_json::from_slice(&claims_bytes)
+        .map_err(|_| (StatusCode::UNAUTHORIZED, "Missing required claims in JWT".to_string()))?;
+
+    // 3. Verify issuer
+    if claims.iss != expected_issuer {
+        return Err((StatusCode::UNAUTHORIZED, format!("Wrong JWT issuer: expected {}", expected_issuer)));
+    }
+
+    // 4. Verify audience
+    if claims.aud != expected_audience {
+        return Err((StatusCode::UNAUTHORIZED, format!("Wrong JWT audience: expected {}", expected_audience)));
+    }
+
+    // 5. Verify expiration
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    if claims.exp < now {
+        return Err((StatusCode::UNAUTHORIZED, "JWT token expired".to_string()));
+    }
+
+    // 6. Verify disabled/active status
+    if claims.disabled == Some(true) || claims.active == Some(false) {
+        return Err((StatusCode::FORBIDDEN, "User account is disabled".to_string()));
+    }
+
+    // 7. Verify organization binding
+    let org_id = claims
+        .org_id
+        .or(claims.organization_id)
+        .ok_or((StatusCode::UNAUTHORIZED, "Missing organization binding in JWT".to_string()))?;
+
+    let role = claims
+        .role
+        .or_else(|| claims.roles.and_then(|r| r.into_iter().next()))
+        .unwrap_or_else(|| "Viewer".to_string());
+
+    let team = claims.team.unwrap_or_else(|| "General".to_string());
+    let name = claims.name.unwrap_or_else(|| claims.sub.clone());
+    let permissions = claims.permissions.unwrap_or_else(|| vec![
+        "incident:read".to_string(),
+        "incident:create".to_string(),
+        "task:read".to_string(),
+        "task:write".to_string(),
+        "evidence:upload".to_string(),
+    ]);
+
+    Ok(AuthenticatedActor {
+        user_id: claims.sub,
+        name,
+        role,
+        team,
+        organization_id: org_id,
+        scope: claims.scope.unwrap_or_else(|| "Organization Wide".to_string()),
+        permissions,
+    })
+}
+
 #[async_trait]
 impl<S> FromRequestParts<S> for AuthenticatedActor
 where
@@ -45,6 +179,39 @@ where
     type Rejection = (StatusCode, String);
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        let config = parts
+            .extensions
+            .get::<axum::Extension<Arc<Config>>>()
+            .map(|ext| ext.0.clone())
+            .or_else(|| parts.extensions.get::<Arc<Config>>().cloned())
+            .unwrap_or_else(|| Arc::new(Config::from_env()));
+
+        let auth_header = parts
+            .headers
+            .get(header::AUTHORIZATION)
+            .and_then(|h| h.to_str().ok());
+
+        if config.auth_mode == "oidc" {
+            // Strict production path: requires valid Bearer token, no fallbacks
+            let token = auth_header
+                .and_then(|auth| auth.strip_prefix("Bearer "))
+                .ok_or((StatusCode::UNAUTHORIZED, "Missing Authorization Bearer header in OIDC mode".to_string()))?;
+
+            return verify_oidc_jwt(
+                token,
+                &config.oidc_issuer,
+                &config.oidc_audience,
+                &config.oidc_secret,
+            );
+        }
+
+        // Demo / Development path
+        if let Some(token) = auth_header.and_then(|auth| auth.strip_prefix("Bearer ")) {
+            if let Ok(actor) = verify_oidc_jwt(token, &config.oidc_issuer, &config.oidc_audience, &config.oidc_secret) {
+                return Ok(actor);
+            }
+        }
+
         let org_id = parts
             .headers
             .get("x-organization-id")
@@ -57,10 +224,7 @@ where
             .get("x-actor-id")
             .and_then(|h| h.to_str().ok())
             .unwrap_or_else(|| {
-                parts
-                    .headers
-                    .get(header::AUTHORIZATION)
-                    .and_then(|h| h.to_str().ok())
+                auth_header
                     .and_then(|auth| auth.strip_prefix("Bearer "))
                     .unwrap_or("usr-demo-01")
             })

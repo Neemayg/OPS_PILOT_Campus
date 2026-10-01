@@ -18,6 +18,12 @@ async fn setup_app() -> (axum::Router, opspilot_api::db::DbPool) {
         gemini_project_ids: vec!["opspilot-test".to_string()],
         laya_service_url: "http://localhost:8001".to_string(),
         knowledge_base_dir: "/tmp/opspilot_test_uploads".to_string(),
+        auth_mode: "demo".to_string(),
+        oidc_issuer: "https://auth.opspilot.internal/realms/opspilot".to_string(),
+        oidc_audience: "opspilot-api".to_string(),
+        oidc_secret: "test_secret".to_string(),
+        whatsapp_verify_token: "test_verify_token".to_string(),
+        whatsapp_app_secret: "test_app_secret".to_string(),
     });
 
     let router = create_router(pool.clone(), config);

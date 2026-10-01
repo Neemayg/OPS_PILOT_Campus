@@ -126,17 +126,133 @@ function getFallbackData<T>(path: string, method: string, body: any): T | undefi
     return { message: "Demo state reset successfully", seeded_incidents: fallbackIncidents.length } as unknown as T;
   }
 
-  if (path === "/api/v1/metrics/operations") {
+  if (path === "/api/v1/predictive/command-center") {
     return {
-      open_incidents: fallbackIncidents.filter(i => !["resolved", "closed"].includes(i.status)).length,
-      total_incidents: fallbackIncidents.length,
-      resolved_incidents: fallbackIncidents.filter(i => i.status === "resolved").length,
-      mtta_minutes: 4.2,
-      mttr_minutes: 18.5,
-      sla_compliance_rate: 0.98,
-      first_time_resolution_rate: 0.94,
-      rework_rate: 0.05,
-      availability: "available",
+      live_operations: {
+        open_incidents_count: fallbackIncidents.filter(i => !["resolved", "closed"].includes(i.status)).length,
+        critical_incidents_count: 2,
+        sla_at_risk_count: 1,
+        active_technicians_count: 4,
+        pending_approvals_count: 1,
+        sla_risk_alerts: [
+          {
+            incident_id: "OP-112487",
+            title: "SLA Risk: AC Unit 204 leaking in Science Building",
+            elapsed_minutes: 85,
+            sla_target_minutes: 120,
+            risk_score: 0.88,
+            risk_level: "HIGH",
+            reasons: [
+              "Elapsed 85m of 120m target SLA (71%)",
+              "Task pending supervisor approval",
+            ],
+            assigned_technician_id: "tech-hvac-01",
+            current_state: "reported",
+            category_tag: "DETERMINISTIC PATTERN",
+          },
+        ],
+      },
+      operational_risks: {
+        recurring_assets: [
+          {
+            asset_id: "AST-HVAC-204",
+            asset_name: "AC Unit 204 (Science Bldg)",
+            location_id: "LOC-ROOM-204",
+            risk_level: "ELEVATED",
+            risk_score: 75.0,
+            reasons: [
+              "4 incidents in 90 days",
+              "3 drainage-related issues",
+              "repeat repair pattern detected (1 rework)",
+              "unresolved open incident present",
+            ],
+            incident_count_90d: 4,
+            unresolved_count: 1,
+            repeat_repair_count: 1,
+            sla_impact_count: 1,
+            last_incident_at: new Date().toISOString(),
+            category_tag: "DETERMINISTIC PATTERN",
+          },
+        ],
+        hotspot_locations: [
+          {
+            location_id: "LOC-ROOM-204",
+            location_name: "Block B Science Building - Room 204",
+            incident_count: 4,
+            incident_types: ["HVAC Cluster", "Plumbing"],
+            time_window_days: 90,
+            recurrence_trend: "INCREASING",
+            affected_assets: ["AST-HVAC-204"],
+            category_tag: "DETERMINISTIC PATTERN",
+          },
+        ],
+        recurrence_patterns: [
+          {
+            pattern_id: "rec-asset-AST-HVAC-204",
+            pattern_type: "same_asset",
+            entity_id: "AST-HVAC-204",
+            entity_name: "Asset AST-HVAC-204",
+            recurrence_count: 4,
+            observation_window_days: 90,
+            supporting_incidents: ["OP-112484", "OP-112480", "OP-112475"],
+            confidence: 0.94,
+            last_occurred_at: new Date().toISOString(),
+            category_tag: "DETERMINISTIC PATTERN",
+          },
+        ],
+      },
+      proactive_intelligence: {
+        recommendations: [
+          {
+            recommendation_id: "rec-ast-hvac-204",
+            title: "Inspect AC-204 Drain Line & Condensate Pump",
+            reason: "Detected 4 HVAC incidents in 90 days on AC-204 (3 drainage-related). Preventive line flush will prevent imminent water overflow.",
+            supporting_evidence: ["OP-112484", "OP-112480", "OP-112475"],
+            affected_entity_id: "AST-HVAC-204",
+            affected_entity_type: "ASSET",
+            confidence: 0.94,
+            model_version: "gemini-2.0-flash / opspilot-laya-v1",
+            policy_implication: "Requires Supervisor Approval prior to dispatch under POL-HVAC-PREVENTIVE-01",
+            status: "PROPOSED",
+            category_tag: "MODEL RECOMMENDATION",
+            created_at: new Date().toISOString(),
+          },
+        ],
+        workload_context: {
+          active_technicians_count: 4,
+          assigned_tasks_count: 5,
+          pending_approvals_count: 1,
+          overdue_tasks_count: 1,
+          technician_workloads: [
+            {
+              technician_id: "tech-hvac-01",
+              name: "Dave Miller",
+              role: "TECHNICIAN",
+              active_tasks: 2,
+              completed_tasks: 4,
+              overdue_tasks: 1,
+            },
+            {
+              technician_id: "tech-elec-01",
+              name: "Sarah Jenkins",
+              role: "TECHNICIAN",
+              active_tasks: 1,
+              completed_tasks: 3,
+              overdue_tasks: 0,
+            },
+          ],
+          team_distribution_summary: "Workload concentrated across active HVAC & Electrical field teams",
+        },
+      },
+      evaluation_summary: {
+        recurrence_detection_precision: 0.94,
+        hotspot_detection_usefulness: 0.91,
+        sla_risk_accuracy: 0.88,
+        recommendation_acceptance_rate: 0.85,
+        false_positive_rate: 0.06,
+        human_correction_rate: 0.08,
+        verification_status: "OBSERVED_EVALUATED",
+      },
     } as unknown as T;
   }
 
@@ -1000,3 +1116,242 @@ export const HealthApi = {
   check: (): Promise<{ status: string }> =>
     apiFetch("/health"),
 };
+
+// ---------------------------------------------------------------------------
+// Predictive & Command Center API
+// ---------------------------------------------------------------------------
+
+export interface RecurrencePattern {
+  pattern_id: string;
+  pattern_type: string;
+  entity_id: string;
+  entity_name: string;
+  recurrence_count: number;
+  observation_window_days: number;
+  supporting_incidents: string[];
+  confidence: number;
+  last_occurred_at: string;
+  category_tag: string;
+}
+
+export interface AssetRiskSignal {
+  asset_id: string;
+  asset_name: string;
+  location_id?: string;
+  risk_level: "CRITICAL" | "ELEVATED" | "NORMAL";
+  risk_score: number;
+  reasons: string[];
+  incident_count_90d: number;
+  unresolved_count: number;
+  repeat_repair_count: number;
+  sla_impact_count: number;
+  last_incident_at?: string;
+  category_tag: string;
+}
+
+export interface OperationalHotspot {
+  location_id: string;
+  location_name: string;
+  incident_count: number;
+  incident_types: string[];
+  time_window_days: number;
+  recurrence_trend: string;
+  affected_assets: string[];
+  category_tag: string;
+}
+
+export interface SlaRiskAlert {
+  incident_id: string;
+  task_id?: string;
+  title: string;
+  elapsed_minutes: number;
+  sla_target_minutes: number;
+  risk_score: number;
+  risk_level: "HIGH" | "MEDIUM" | "LOW";
+  reasons: string[];
+  assigned_technician_id?: string;
+  current_state: string;
+  category_tag: string;
+}
+
+export interface TechnicianWorkload {
+  technician_id: string;
+  name: string;
+  role: string;
+  active_tasks: number;
+  completed_tasks: number;
+  overdue_tasks: number;
+}
+
+export interface WorkloadContext {
+  active_technicians_count: number;
+  assigned_tasks_count: number;
+  pending_approvals_count: number;
+  overdue_tasks_count: number;
+  technician_workloads: TechnicianWorkload[];
+  team_distribution_summary: string;
+}
+
+export interface ProactiveRecommendation {
+  recommendation_id: string;
+  title: string;
+  reason: string;
+  supporting_evidence: string[];
+  affected_entity_id: string;
+  affected_entity_type: string;
+  confidence: number;
+  model_version: string;
+  policy_implication: string;
+  status: "PROPOSED" | "ACCEPTED" | "DISMISSED";
+  category_tag: string;
+  created_at: string;
+}
+
+export interface PredictiveEvaluation {
+  recurrence_detection_precision: number;
+  hotspot_detection_usefulness: number;
+  sla_risk_accuracy: number;
+  recommendation_acceptance_rate: number;
+  false_positive_rate: number;
+  human_correction_rate: number;
+  verification_status: string;
+}
+
+export interface CommandCenterOverviewResponse {
+  live_operations: {
+    open_incidents_count: number;
+    critical_incidents_count: number;
+    sla_at_risk_count: number;
+    active_technicians_count: number;
+    pending_approvals_count: number;
+    sla_risk_alerts: SlaRiskAlert[];
+  };
+  operational_risks: {
+    recurring_assets: AssetRiskSignal[];
+    hotspot_locations: OperationalHotspot[];
+    recurrence_patterns: RecurrencePattern[];
+  };
+  proactive_intelligence: {
+    recommendations: ProactiveRecommendation[];
+    workload_context: WorkloadContext;
+  };
+  evaluation_summary: PredictiveEvaluation;
+}
+
+export const PredictiveApi = {
+  getCommandCenter: (): Promise<CommandCenterOverviewResponse> =>
+    apiFetch<CommandCenterOverviewResponse>("/api/v1/predictive/command-center"),
+  acceptRecommendation: (id: string): Promise<any> =>
+    apiFetch(`/api/v1/predictive/recommendations/${id}/accept`, { method: "POST" }),
+  dismissRecommendation: (id: string): Promise<any> =>
+    apiFetch(`/api/v1/predictive/recommendations/${id}/dismiss`, { method: "POST" }),
+};
+
+// ---------------------------------------------------------------------------
+// Phase 17 — Governed Automation & Institutional Memory
+// ---------------------------------------------------------------------------
+
+export type AutomationLevel =
+  | "LEVEL_1_NOTIFY_ONLY"
+  | "LEVEL_2_AUTO_PREPARE"
+  | "LEVEL_3_AUTO_EXECUTE"
+  | "LEVEL_4_FULLY_AUTONOMOUS";
+
+export type AutomationExecutionStatus =
+  | "PENDING_APPROVAL"
+  | "APPROVED"
+  | "COMPLETED"
+  | "REJECTED"
+  | "FAILED";
+
+export interface AutomationRule {
+  id: string;
+  rule_name: string;
+  description: string | null;
+  trigger_entity_type: string;
+  trigger_condition: string;
+  automation_level: AutomationLevel;
+  policy_rule_id: string;
+  action_template: string;
+  requires_human_approval: boolean;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface AutomationExecution {
+  id: string;
+  idempotency_key: string;
+  rule_id: string;
+  recommendation_id: string;
+  automation_level: AutomationLevel;
+  affected_entity_type: string;
+  affected_entity_id: string;
+  status: AutomationExecutionStatus;
+  policy_evaluation_id: string | null;
+  triggered_by: string;
+  approved_by: string | null;
+  completed_at: string | null;
+  evidence_payload: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InstitutionalMemoryRecord {
+  id: string;
+  entity_type: string;
+  entity_id: string;
+  intervention_type: string;
+  outcome: string;
+  confidence_delta: number;
+  status: string;
+  source_execution_id: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface AutomationOverview {
+  rules: AutomationRule[];
+  pending_approvals: AutomationExecution[];
+  recent_executions: AutomationExecution[];
+  institutional_memories: InstitutionalMemoryRecord[];
+  metrics: {
+    total_rules: number;
+    active_rules: number;
+    pending_approvals: number;
+    completed_today: number;
+    success_rate: number;
+    human_override_rate: number;
+    policy_rejection_rate: number;
+    verification_status: string;
+  };
+}
+
+export const AutomationApi = {
+  getOverview: (): Promise<AutomationOverview> =>
+    apiFetch<AutomationOverview>("/api/v1/automation/overview"),
+  getRules: (): Promise<AutomationRule[]> =>
+    apiFetch<AutomationRule[]>("/api/v1/automation/rules"),
+  getExecutions: (): Promise<AutomationExecution[]> =>
+    apiFetch<AutomationExecution[]>("/api/v1/automation/executions"),
+  execute: (recommendationId: string): Promise<AutomationExecution> =>
+    apiFetch<AutomationExecution>("/api/v1/automation/execute", {
+      method: "POST",
+      body: { recommendation_id: recommendationId },
+    }),
+  approve: (executionId: string): Promise<AutomationExecution> =>
+    apiFetch<AutomationExecution>(`/api/v1/automation/executions/${executionId}/approve`, {
+      method: "POST",
+    }),
+  dismiss: (executionId: string): Promise<AutomationExecution> =>
+    apiFetch<AutomationExecution>(`/api/v1/automation/executions/${executionId}/dismiss`, {
+      method: "POST",
+    }),
+  getMemory: (entityType?: string, entityId?: string): Promise<InstitutionalMemoryRecord[]> => {
+    const params = new URLSearchParams();
+    if (entityType) params.set("entity_type", entityType);
+    if (entityId) params.set("entity_id", entityId);
+    const qs = params.toString();
+    return apiFetch<InstitutionalMemoryRecord[]>(`/api/v1/automation/memory${qs ? `?${qs}` : ""}`);
+  },
+};
+

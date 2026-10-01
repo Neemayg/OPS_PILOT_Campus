@@ -4,7 +4,7 @@ use crate::config::Config;
 use crate::db::DbPool;
 use axum::{
     routing::{get, post},
-    Router,
+    Extension, Router,
 };
 use std::sync::Arc;
 use tower_http::cors::{Any, CorsLayer};
@@ -16,7 +16,7 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
         .allow_methods(Any)
         .allow_headers(Any);
 
-    let state = (pool, config);
+    let state = (pool, config.clone());
 
     Router::new()
         .route("/health", get(handlers::health::health_check))
@@ -28,8 +28,20 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             post(handlers::ingest::ingest_webhook),
         )
         .route(
+            "/api/v1/ingest/email",
+            post(handlers::ingest::ingest_email),
+        )
+        .route(
+            "/api/v1/ingest/whatsapp",
+            get(handlers::ingest::verify_whatsapp_webhook).post(handlers::ingest::ingest_whatsapp_webhook),
+        )
+        .route(
             "/api/v1/ingest/signals",
             get(handlers::ingest::list_signals),
+        )
+        .route(
+            "/api/v1/metrics/intake",
+            get(handlers::ingest::get_intake_metrics),
         )
         .route(
             "/api/v1/incidents",
@@ -128,10 +140,79 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             "/api/v1/memory/recurrence/:incident_id",
             get(handlers::memory::get_recurrence_info),
         )
+        .route(
+            "/api/v1/predictive/command-center",
+            get(handlers::predictive::get_command_center_overview),
+        )
+        .route(
+            "/api/v1/predictive/recurrence",
+            get(handlers::predictive::get_recurrence_patterns),
+        )
+        .route(
+            "/api/v1/predictive/asset-risk",
+            get(handlers::predictive::get_asset_risk_signals),
+        )
+        .route(
+            "/api/v1/predictive/hotspots",
+            get(handlers::predictive::get_operational_hotspots),
+        )
+        .route(
+            "/api/v1/predictive/sla-risk",
+            get(handlers::predictive::get_sla_risk_alerts),
+        )
+        .route(
+            "/api/v1/predictive/workload",
+            get(handlers::predictive::get_workload_context),
+        )
+        .route(
+            "/api/v1/predictive/recommendations",
+            get(handlers::predictive::get_proactive_recommendations),
+        )
+        .route(
+            "/api/v1/predictive/recommendations/:id/accept",
+            post(handlers::predictive::accept_recommendation),
+        )
+        .route(
+            "/api/v1/predictive/recommendations/:id/dismiss",
+            post(handlers::predictive::dismiss_recommendation),
+        )
+        .route(
+            "/api/v1/predictive/evaluation",
+            get(handlers::predictive::get_predictive_evaluation),
+        )
+        .route(
+            "/api/v1/automation/overview",
+            get(handlers::automation::get_automation_overview),
+        )
+        .route(
+            "/api/v1/automation/rules",
+            get(handlers::automation::get_automation_rules),
+        )
+        .route(
+            "/api/v1/automation/executions",
+            get(handlers::automation::get_automation_executions),
+        )
+        .route(
+            "/api/v1/automation/execute",
+            post(handlers::automation::execute_recommendation),
+        )
+        .route(
+            "/api/v1/automation/executions/:id/approve",
+            post(handlers::automation::approve_execution),
+        )
+        .route(
+            "/api/v1/automation/executions/:id/dismiss",
+            post(handlers::automation::dismiss_execution),
+        )
+        .route(
+            "/api/v1/automation/memory",
+            get(handlers::automation::get_institutional_memories),
+        )
         .route("/api/v1/users", get(handlers::user::list_users))
         .route("/api/v1/users/:id", get(handlers::user::get_user))
         .route("/api/v1/stream", get(handlers::stream::stream_events))
         .route("/api/v1/demo/reset", post(handlers::demo::reset_demo_data))
+        .layer(Extension(config))
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)

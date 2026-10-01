@@ -14,3 +14,5 @@ pub mod task;
 pub mod understanding;
 pub mod user;
 pub mod verification;
+pub mod predictive;
+pub mod automation;

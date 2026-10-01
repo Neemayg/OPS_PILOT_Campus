@@ -5,3 +5,5 @@ pub mod replay_service;
 pub mod task_service;
 pub mod user_service;
 pub mod verification_service;
+pub mod predictive_service;
+pub mod automation_service;
