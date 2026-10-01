@@ -44,7 +44,7 @@ pub async fn reset_demo_data(
     })))
 }
 
-async fn seed_canonical_data(pool: &DbPool) -> Result<(), AppError> {
+pub async fn seed_canonical_data(pool: &DbPool) -> Result<(), AppError> {
     let now = Utc::now().to_rfc3339();
 
     // -----------------------------------------------------------------------

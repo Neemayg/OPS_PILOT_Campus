@@ -11,6 +11,18 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, sqlx::Error> {
 
     run_migrations(&pool).await?;
 
+    let count: Option<i64> = sqlx::query_scalar("SELECT COUNT(*) FROM incidents")
+        .fetch_optional(&pool)
+        .await
+        .unwrap_or(Some(0));
+
+    if count.unwrap_or(0) == 0 {
+        info!("Database is empty (0 incidents). Auto-seeding canonical operational dataset...");
+        if let Err(e) = crate::http::handlers::demo::seed_canonical_data(&pool).await {
+            tracing::warn!("Auto-seeding database failed: {:?}", e);
+        }
+    }
+
     info!("Database initialized successfully");
     Ok(pool)
 }
