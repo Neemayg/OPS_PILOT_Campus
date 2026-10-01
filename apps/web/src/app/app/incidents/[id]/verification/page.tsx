@@ -119,11 +119,9 @@ export default function VerificationPage() {
 
         // 4. Try to get current verification state (may 404 if not yet evaluated)
         try {
-          const ver = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/v1/tasks/${activeTask.id}/verification`
-          )
-          if (ver.ok) {
-            setVerification(await ver.json())
+          const ver = await VerificationApi.get(activeTask.id) as BackendVerification
+          if (ver) {
+            setVerification(ver)
           }
         } catch {
           // Not yet evaluated — fine
@@ -147,12 +145,7 @@ export default function VerificationPage() {
     if (!task) return
     setActionLoading("evaluate")
     try {
-      const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/v1/tasks/${task.id}/verification`,
-        { method: "POST", headers: { "Content-Type": "application/json" } }
-      )
-      if (!res.ok) throw new Error(`Evaluation failed (${res.status})`)
-      const ver = await res.json()
+      const ver = await VerificationApi.evaluate(task.id) as BackendVerification
       setVerification(ver)
     } catch (e) {
       alert(e instanceof Error ? e.message : "Verification evaluation failed.")

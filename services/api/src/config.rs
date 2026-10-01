@@ -17,7 +17,7 @@ impl Config {
         dotenvy::dotenv().ok();
 
         let database_url = env::var("DATABASE_URL")
-            .unwrap_or_else(|_| "sqlite://./opspilot.db?mode=rwc".to_string());
+            .unwrap_or_else(|_| "sqlite:///tmp/opspilot.db?mode=rwc".to_string());
         let host = env::var("HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
         let port = env::var("PORT")
             .ok()

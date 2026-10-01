@@ -36,7 +36,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Starting OpsPilot Rust Core Backend"
     );
 
-    let pool = init_db(&config.database_url).await?;
+    let pool = match init_db(&config.database_url).await {
+        Ok(pool) => pool,
+        Err(e) => {
+            tracing::warn!("Failed to initialize SQLite at {}: {}. Falling back to in-memory DB.", config.database_url, e);
+            init_db("sqlite::memory:").await?
+        }
+    };
     let app = create_router(pool, config.clone());
 
     let addr: SocketAddr = format!("{}:{}", config.host, config.port).parse()?;

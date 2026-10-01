@@ -251,6 +251,73 @@ function getFallbackData<T>(path: string, method: string, body: any): T | undefi
     return fallbackTasks as unknown as T;
   }
 
+  if (path.startsWith("/api/v1/tasks/") && path.endsWith("/verification")) {
+    const parts = path.split("/");
+    const taskId = parts[4];
+    return {
+      id: `VER-${taskId}`,
+      task_id: taskId,
+      incident_id: "OP-112484",
+      verifier_id: "supervisor-01",
+      verifier_role: "SUPERVISOR",
+      result: "READY_FOR_APPROVAL",
+      verification_rule_version: "v1.0.0",
+      rule_trace: [
+        { rule_id: "RULE-EVIDENCE-CHECK", description: "Verification evidence submitted", matched: true, effect: "PASS" },
+        { rule_id: "RULE-SUPERVISOR-SIGN-OFF", description: "Awaiting supervisor sign-off", matched: true, effect: "READY" },
+      ],
+      evidence_ids: ["EVD-01"],
+      checklist_status: { completed: true },
+      comments: "Standalone demo verification cleared",
+      created_at: new Date().toISOString(),
+    } as unknown as T;
+  }
+
+  if (path.startsWith("/api/v1/tasks/") && path.endsWith("/verify")) {
+    const parts = path.split("/");
+    const taskId = parts[4];
+    return {
+      id: `OUT-${taskId}`,
+      incident_id: "OP-112484",
+      task_id: taskId,
+      resolution_type: "RESOLVED",
+      summary: "Task verified and completed successfully.",
+      verified_by: "supervisor-01",
+      verified_at: new Date().toISOString(),
+      rework_count: 0,
+      resolution_duration_seconds: 1200,
+    } as unknown as T;
+  }
+
+  if (path.startsWith("/api/v1/tasks/") && path.endsWith("/rework")) {
+    return { message: "Rework requested successfully" } as unknown as T;
+  }
+
+  if (path.startsWith("/api/v1/tasks/") && path.endsWith("/evidence")) {
+    return [
+      {
+        id: "EVD-01",
+        task_id: "TSK-5DDE94F2",
+        evidence_type: "Photo Verification",
+        notes: "Work completed and tested.",
+        submitted_by: "tech-hvac-01",
+        created_at: new Date().toISOString(),
+      },
+    ] as unknown as T;
+  }
+
+  if (path.includes("/outcome")) {
+    return {
+      id: "OUT-DEMO-01",
+      incident_id: "OP-112484",
+      resolution_type: "RESOLVED",
+      summary: "Incident resolved in demo mode.",
+      verified_by: "supervisor-01",
+      verified_at: new Date().toISOString(),
+      rework_count: 0,
+    } as unknown as T;
+  }
+
   return undefined;
 }
 
