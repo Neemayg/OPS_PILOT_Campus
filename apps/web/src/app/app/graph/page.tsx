@@ -502,6 +502,27 @@ export default function OperationalGraphPage() {
                     </li>
                   )}
                 </ul>
+
+                {/* Operational Quick Answers */}
+                <div className="p-3 bg-canvas border border-border rounded-lg space-y-2 mt-4 text-caption">
+                  <p className="font-semibold text-content-primary uppercase text-[10px] tracking-wide">Operational Summary</p>
+                  <div>
+                    <span className="text-content-muted block">Why Created:</span>
+                    <span className="text-content-primary font-medium">{activeIncident?.signal || activeIncident?.raw_signal || "Operational signal"}</span>
+                  </div>
+                  <div>
+                    <span className="text-content-muted block">Affected Asset:</span>
+                    <span className="text-content-primary font-medium font-mono">{activeContext?.asset?.id || activeIncident?.asset_id || "AST-HVAC-204"}</span>
+                  </div>
+                  <div>
+                    <span className="text-content-muted block">Task Owner:</span>
+                    <span className="text-content-primary font-medium">{activeTask?.assigned_to || "tech-hvac-01"}</span>
+                  </div>
+                  <div>
+                    <span className="text-content-muted block">Resulting Outcome:</span>
+                    <span className="text-content-primary font-medium">{activeOutcome?.resolution_type || (activeIncident?.status === "resolved" ? "VERIFIED" : "IN_PROGRESS")}</span>
+                  </div>
+                </div>
               </div>
               
               <div className="pt-4 space-y-3">

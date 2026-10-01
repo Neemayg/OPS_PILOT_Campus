@@ -16,8 +16,12 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, sqlx::Error> {
         .await
         .unwrap_or(Some(0));
 
-    if count.unwrap_or(0) == 0 {
-        info!("Database is empty (0 incidents). Auto-seeding canonical operational dataset...");
+    let is_demo_mode = std::env::var("DEMO_MODE")
+        .map(|v| v != "false" && v != "0" && v != "production")
+        .unwrap_or(true);
+
+    if count.unwrap_or(0) == 0 && is_demo_mode {
+        info!("Demo database is empty (0 incidents). Auto-seeding canonical operational dataset...");
         if let Err(e) = crate::http::handlers::demo::seed_canonical_data(&pool).await {
             tracing::warn!("Auto-seeding database failed: {:?}", e);
         }
