@@ -440,15 +440,24 @@ function getFallbackData<T>(path: string, method: string, body: any): T | undefi
 async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
   const { method = "GET", body, signal } = opts;
 
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    "x-actor-id": "supervisor-01",
+    "x-actor-authority": "SUPERVISOR",
+  };
+
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("opspilot_session_token");
+    if (token) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+  }
+
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       method,
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        "x-actor-id": "supervisor-01",
-        "x-actor-authority": "SUPERVISOR",
-      },
+      headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
@@ -772,6 +781,32 @@ export const IncidentApi = {
     });
     return normalizeIncident(raw);
   },
+
+  listIncidents: async (): Promise<BackendIncident[]> => {
+    const raw = await apiFetch<any>("/api/v1/incidents");
+    const arr = Array.isArray(raw) ? raw : raw.incidents || [];
+    return arr.map(normalizeIncident);
+  },
+
+  createIncident: async (payload: { raw_signal: string; reporter_id?: string; location_id?: string; asset_id?: string }): Promise<BackendIncident> => {
+    const raw = await apiFetch<any>("/api/v1/incidents", {
+      method: "POST",
+      body: payload,
+    });
+    return normalizeIncident(raw);
+  },
+
+  understandIncident: (incidentId: string) =>
+    apiFetch(`/api/v1/incidents/${incidentId}/understand`, { method: "POST" }),
+
+  buildContext: (incidentId: string) =>
+    apiFetch(`/api/v1/incidents/${incidentId}/context`, { method: "POST" }),
+
+  evaluateDecision: (incidentId: string) =>
+    apiFetch(`/api/v1/incidents/${incidentId}/decision`, { method: "POST" }),
+
+  evaluatePolicy: (incidentId: string) =>
+    apiFetch(`/api/v1/incidents/${incidentId}/policy-evaluation`, { method: "POST" }),
 };
 
 // ---------------------------------------------------------------------------
@@ -895,6 +930,12 @@ export const TaskApi = {
     return (raw as { tasks: BackendTask[] }).tasks || [];
   },
 
+  listTasks: async (): Promise<BackendTask[]> => {
+    const raw = await apiFetch<BackendTask[] | { tasks: BackendTask[] }>("/api/v1/tasks");
+    if (Array.isArray(raw)) return raw;
+    return (raw as { tasks: BackendTask[] }).tasks || [];
+  },
+
   /**
    * Get a specific task by ID.
    */
@@ -914,6 +955,15 @@ export const TaskApi = {
       body: { title, description },
     }),
 
+  createTask: (
+    incidentId: string,
+    payload?: { title?: string; description?: string }
+  ): Promise<BackendTask> =>
+    apiFetch<BackendTask>(`/api/v1/incidents/${incidentId}/task`, {
+      method: "POST",
+      body: payload || {},
+    }),
+
   /**
    * Approve a task (Supervisor action).
    */
@@ -923,6 +973,11 @@ export const TaskApi = {
       body: { approved_by: approvedBy },
     }),
 
+  approveTask: (taskId: string): Promise<BackendTask> =>
+    apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/approve`, {
+      method: "POST",
+    }),
+
   /**
    * Assign a task to a technician.
    */
@@ -930,6 +985,12 @@ export const TaskApi = {
     apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/assign`, {
       method: "POST",
       body: { assigned_to: assignedTo },
+    }),
+
+  assignTask: (taskId: string, assigneeId: string): Promise<BackendTask> =>
+    apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/assign`, {
+      method: "POST",
+      body: { assignee_id: assigneeId },
     }),
 
   /**
@@ -1040,6 +1101,18 @@ export const OutcomeApi = {
    */
   getForTask: (taskId: string): Promise<BackendOutcome> =>
     apiFetch<BackendOutcome>(`/api/v1/tasks/${taskId}/outcome`),
+
+  approveClosure: (incidentId: string, rationale?: string) =>
+    apiFetch(`/api/v1/outcome/${incidentId}/approve`, {
+      method: "POST",
+      body: { rationale },
+    }),
+
+  requestRework: (incidentId: string, rationale?: string) =>
+    apiFetch(`/api/v1/outcome/${incidentId}/rework`, {
+      method: "POST",
+      body: { rationale },
+    }),
 };
 
 // ---------------------------------------------------------------------------
@@ -1354,4 +1427,89 @@ export const AutomationApi = {
     return apiFetch<InstitutionalMemoryRecord[]>(`/api/v1/automation/memory${qs ? `?${qs}` : ""}`);
   },
 };
+
+// ---------------------------------------------------------------------------
+// Phase 27 Interfaces & Clients
+// ---------------------------------------------------------------------------
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  department: string;
+  team: string | null;
+  tenant_id: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface LoginResponse {
+  session_token: string;
+  user: AuthUser;
+  expires_at: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  recipient_user_id: string;
+  title: string;
+  message: string;
+  notification_type: string;
+  reference_entity_type: string;
+  reference_entity_id: string;
+  is_read: boolean;
+  channel: string;
+  tenant_id: string;
+  created_at: string;
+}
+
+export interface OperationalEventItem {
+  id: string;
+  event_type: string;
+  actor_id: string;
+  actor_name: string;
+  actor_role: string;
+  entity_type: string;
+  entity_id: string;
+  summary: string;
+  details: any;
+  tenant_id: string;
+  timestamp: string;
+}
+
+export interface EquipmentIntegrationItem {
+  equipment_id: string;
+  name: string;
+  integration_state: string;
+  is_physical_confirmation_required: boolean;
+  last_telemetry_timestamp: string | null;
+}
+
+export const AuthApi = {
+  getCurrentUser: (): Promise<AuthUser> => apiFetch<AuthUser>("/api/v1/auth/me"),
+  login: (username_or_email: string, role_preference?: string): Promise<LoginResponse> =>
+    apiFetch<LoginResponse>("/api/v1/auth/login", {
+      method: "POST",
+      body: { username_or_email, role_preference },
+    }),
+  logout: (): Promise<{ status: string }> =>
+    apiFetch<{ status: string }>("/api/v1/auth/logout", { method: "POST" }),
+};
+
+export const NotificationsApi = {
+  list: (): Promise<NotificationItem[]> => apiFetch<NotificationItem[]>("/api/v1/notifications"),
+  markRead: (id: string): Promise<{ status: string }> =>
+    apiFetch<{ status: string }>(`/api/v1/notifications/${id}/read`, { method: "POST" }),
+  markAllRead: (): Promise<{ status: string }> =>
+    apiFetch<{ status: string }>("/api/v1/notifications/read-all", { method: "POST" }),
+};
+
+export const OperationalEventsApi = {
+  getTimeline: (entityId: string): Promise<OperationalEventItem[]> =>
+    apiFetch<OperationalEventItem[]>(`/api/v1/operational-events/${entityId}/timeline`),
+  getEquipmentStatus: (equipmentId: string): Promise<EquipmentIntegrationItem> =>
+    apiFetch<EquipmentIntegrationItem>(`/api/v1/equipment/${equipmentId}/status`),
+};
+
 

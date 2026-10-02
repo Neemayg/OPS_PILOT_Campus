@@ -525,8 +525,41 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             "/api/v1/outcome/what-if-closure",
             post(handlers::outcome_verification::run_what_if_closure),
         )
-
+        // Phase 27 — Real-World Role-Based Operational Workflow & End-to-End Execution
+        .route(
+            "/api/v1/auth/me",
+            get(handlers::auth::get_current_user),
+        )
+        .route(
+            "/api/v1/auth/login",
+            post(handlers::auth::login),
+        )
+        .route(
+            "/api/v1/auth/logout",
+            post(handlers::auth::logout),
+        )
+        .route(
+            "/api/v1/notifications",
+            get(handlers::notifications::list_notifications),
+        )
+        .route(
+            "/api/v1/notifications/:id/read",
+            post(handlers::notifications::mark_read),
+        )
+        .route(
+            "/api/v1/notifications/read-all",
+            post(handlers::notifications::mark_all_read),
+        )
+        .route(
+            "/api/v1/operational-events/:entity_id/timeline",
+            get(handlers::operational_events::get_entity_timeline),
+        )
+        .route(
+            "/api/v1/equipment/:id/status",
+            get(handlers::operational_events::get_equipment_integration),
+        )
         .layer(Extension(config))
+
 
 
 

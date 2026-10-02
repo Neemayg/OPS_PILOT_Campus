@@ -1039,6 +1039,53 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
             detected_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS ix_recurrence_prev ON recurrence_links (previous_incident_id);
+
+        CREATE TABLE IF NOT EXISTS user_sessions (
+            token TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            role TEXT NOT NULL,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            expires_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_sessions_user ON user_sessions (user_id);
+
+        CREATE TABLE IF NOT EXISTS notifications (
+            id TEXT PRIMARY KEY,
+            recipient_user_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            notification_type TEXT NOT NULL,
+            reference_entity_type TEXT NOT NULL,
+            reference_entity_id TEXT NOT NULL,
+            is_read INTEGER NOT NULL DEFAULT 0,
+            channel TEXT NOT NULL DEFAULT 'IN_APP',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_notif_recipient ON notifications (recipient_user_id);
+
+        CREATE TABLE IF NOT EXISTS operational_events (
+            id TEXT PRIMARY KEY,
+            event_type TEXT NOT NULL,
+            actor_id TEXT NOT NULL,
+            actor_name TEXT NOT NULL,
+            actor_role TEXT NOT NULL,
+            entity_type TEXT NOT NULL,
+            entity_id TEXT NOT NULL,
+            summary TEXT NOT NULL,
+            details TEXT NOT NULL DEFAULT '{}',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            timestamp TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_op_events_entity ON operational_events (entity_id);
+
+        CREATE TABLE IF NOT EXISTS equipment_integrations (
+            equipment_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            integration_state TEXT NOT NULL DEFAULT 'NOT_CONNECTED',
+            is_physical_confirmation_required INTEGER NOT NULL DEFAULT 1,
+            last_telemetry_timestamp TEXT
+        );
         "#,
     )
     .execute(pool)
@@ -1046,6 +1093,7 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
 
     Ok(())
 }
+
 
 
 

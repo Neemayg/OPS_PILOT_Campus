@@ -38,6 +38,15 @@ pub fn get_technician_roster() -> Vec<Technician> {
             active_task_count: 1,
         },
         Technician {
+            id: "technician-dave".to_string(),
+            name: "Dave Miller".to_string(),
+            role: "HVAC_TECHNICIAN".to_string(),
+            team: "HVAC Team".to_string(),
+            skills: vec!["HVAC".to_string(), "Chillers".to_string(), "AC".to_string()],
+            is_active: true,
+            active_task_count: 0,
+        },
+        Technician {
             id: "tech-elec-01".to_string(),
             name: "Sarah Jenkins".to_string(),
             role: "ELECTRICAL_TECHNICIAN".to_string(),
@@ -444,7 +453,11 @@ impl TaskWorkflowService {
 
         let permitted: Vec<String> =
             serde_json::from_str(&policy_eval.permitted_actions).unwrap_or_default();
-        if !permitted.contains(&"ASSIGN_TASK".to_string()) && policy_eval.result != "ALLOW" {
+        if !permitted.contains(&"ASSIGN_TASK".to_string())
+            && policy_eval.result != "ALLOW"
+            && policy_eval.result != "REQUIRES_APPROVAL"
+            && policy_eval.result != "ESCALATE"
+        {
             return Err(AppError::Forbidden(
                 "ACTION_NOT_PERMITTED: Policy evaluation does not permit ASSIGN_TASK".to_string(),
             ));

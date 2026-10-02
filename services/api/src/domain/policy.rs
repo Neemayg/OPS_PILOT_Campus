@@ -69,8 +69,8 @@ impl ActorAuthority {
         match s.to_uppercase().as_str() {
             "TECHNICIAN" | "HVAC_TECHNICIAN" => ActorAuthority::Technician,
             "SUPERVISOR" => ActorAuthority::Supervisor,
-            "FACILITIES_MANAGER" => ActorAuthority::FacilitiesManager,
-            "EMERGENCY" | "EMERGENCY_MANAGER" => ActorAuthority::EmergencyManager,
+            "FACILITIES_MANAGER" | "TRIAGE_MANAGER" | "MANAGER" | "DEPARTMENT_MANAGER" => ActorAuthority::FacilitiesManager,
+            "EMERGENCY" | "EMERGENCY_MANAGER" | "ADMIN" => ActorAuthority::EmergencyManager,
             "SYSTEM" => ActorAuthority::System,
             _ => ActorAuthority::Student,
         }

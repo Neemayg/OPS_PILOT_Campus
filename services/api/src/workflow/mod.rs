@@ -16,6 +16,10 @@ pub mod predictive_maintenance_service;
 pub mod fleet_planning_service;
 pub mod field_execution_service;
 pub mod outcome_verification_service;
+pub mod rbac_service;
+pub mod notification_service;
+pub mod operational_event_service;
+
 
 
 

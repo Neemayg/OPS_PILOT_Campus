@@ -24,6 +24,10 @@ pub mod predictive_maintenance;
 pub mod fleet_planning;
 pub mod field_execution;
 pub mod outcome_verification;
+pub mod rbac;
+pub mod notifications;
+pub mod operational_events;
+
 
 
 
