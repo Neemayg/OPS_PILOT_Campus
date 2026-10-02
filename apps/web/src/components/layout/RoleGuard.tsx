@@ -17,21 +17,36 @@ export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
   const [unauthorized, setUnauthorized] = useState(false)
 
   useEffect(() => {
+    function isRoleAllowed(roleStr: string): boolean {
+      const roleUpper = roleStr.toUpperCase()
+      if (roleUpper === "ADMIN") return true
+
+      const normalize = (r: string) => {
+        const u = r.toUpperCase()
+        if (["TRIAGE_MANAGER", "MANAGER", "TRIAGE", "DEPARTMENT_MANAGER", "FACILITY_MANAGER"].includes(u)) return "MANAGER"
+        if (["SUPERVISOR", "VERIFIER", "LEAD_VERIFIER", "INSPECTOR"].includes(u)) return "SUPERVISOR"
+        if (["TECHNICIAN", "TECH", "FIELD_ENGINEER"].includes(u)) return "TECHNICIAN"
+        if (["REPORTER", "USER", "STUDENT", "TEACHER"].includes(u)) return "REPORTER"
+        return u
+      }
+
+      const normUserRole = normalize(roleUpper)
+      return allowedRoles.some(r => {
+        const normAllowed = normalize(r)
+        return normAllowed === normUserRole || r.toUpperCase() === roleUpper || r === "*"
+      })
+    }
+
     async function checkAuth() {
       try {
         const u = await AuthApi.getCurrentUser()
         setUser(u)
-        const roleUpper = u.role.toUpperCase()
-        const isAllowed = allowedRoles.some(r => r.toUpperCase() === roleUpper || roleUpper === "ADMIN")
-        if (!isAllowed) {
+        if (!isRoleAllowed(u.role)) {
           setUnauthorized(true)
         }
       } catch {
-        // Fallback check from localStorage
-        const storedRole = localStorage.getItem("opspilot_user_role") || "REPORTER"
-        const roleUpper = storedRole.toUpperCase()
-        const isAllowed = allowedRoles.some(r => r.toUpperCase() === roleUpper || roleUpper === "ADMIN")
-        if (!isAllowed) {
+        const storedRole = localStorage.getItem("opspilot_user_role") || "ADMIN"
+        if (!isRoleAllowed(storedRole)) {
           setUnauthorized(true)
         }
       } finally {

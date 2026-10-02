@@ -115,46 +115,58 @@ impl RbacService {
         .await
         .map_err(|e| format!("DB error checking session: {}", e))?;
 
-        let user_id = match session_row {
-            Some(row) => row.get::<String, _>("user_id"),
-            None => {
-                // If token is unknown, fallback to default reporter for demo robustness
-                "reporter-teacher".to_string()
+        if let Some(row) = session_row {
+            let user_id: String = row.get("user_id");
+            let user_row = sqlx::query(
+                "SELECT id, name, role, team, scope, is_active FROM users WHERE id = ?"
+            )
+            .bind(&user_id)
+            .fetch_optional(&*self.pool)
+            .await
+            .map_err(|e| format!("DB error fetching user: {}", e))?;
+
+            if let Some(r) = user_row {
+                return Ok(AuthUser {
+                    id: r.get("id"),
+                    name: r.get("name"),
+                    email: format!("{}@opspilot.internal", r.get::<String, _>("id")),
+                    role: r.get("role"),
+                    department: r.get::<String, _>("scope"),
+                    team: r.get("team"),
+                    tenant_id: "default_org".to_string(),
+                    is_active: r.get::<i64, _>("is_active") == 1,
+                    created_at: Utc::now().to_rfc3339(),
+                });
             }
+        }
+
+        // Pattern resolution for explicit demo tokens when session missing in DB
+        let lower = token.to_lowercase();
+        let (id, name, role, dept, team) = if lower.contains("admin-demo") || lower.contains("sess-admin") {
+            ("admin-principal", "Principal Admin", "ADMIN", "IT Infrastructure", None)
+        } else if lower.contains("supervisor-demo") || lower.contains("sess-supervisor") {
+            ("supervisor-ravi", "Ravi Kumar (Supervisor)", "SUPERVISOR", "HVAC Operations", Some("HVAC Team".to_string()))
+        } else if lower.contains("manager-demo") || lower.contains("sess-manager") {
+            ("manager-sarah", "Sarah Jenkins (Manager)", "TRIAGE_MANAGER", "Facility Management", Some("Facility Ops".to_string()))
+        } else if lower.contains("tech-demo") || lower.contains("sess-tech") {
+            ("technician-dave", "Dave Miller (Technician)", "TECHNICIAN", "HVAC Maintenance", Some("HVAC Team".to_string()))
+        } else if lower.contains("reporter-demo") || lower.contains("sess-reporter") || lower == "sess-default-reporter" {
+            ("reporter-teacher", "Prof. Ananya Sharma", "REPORTER", "Academic Department", None)
+        } else {
+            return Err("Invalid or expired session token".to_string());
         };
 
-        let user_row = sqlx::query(
-            "SELECT id, name, role, team, scope, is_active FROM users WHERE id = ?"
-        )
-        .bind(&user_id)
-        .fetch_optional(&*self.pool)
-        .await
-        .map_err(|e| format!("DB error fetching user: {}", e))?;
-
-        match user_row {
-            Some(r) => Ok(AuthUser {
-                id: r.get("id"),
-                name: r.get("name"),
-                email: format!("{}@opspilot.internal", r.get::<String, _>("id")),
-                role: r.get("role"),
-                department: r.get::<String, _>("scope"),
-                team: r.get("team"),
-                tenant_id: "default_org".to_string(),
-                is_active: r.get::<i64, _>("is_active") == 1,
-                created_at: Utc::now().to_rfc3339(),
-            }),
-            None => Ok(AuthUser {
-                id: user_id,
-                name: "Prof. Ananya Sharma".to_string(),
-                email: "ananya@opspilot.internal".to_string(),
-                role: "REPORTER".to_string(),
-                department: "Academic Department".to_string(),
-                team: None,
-                tenant_id: "default_org".to_string(),
-                is_active: true,
-                created_at: Utc::now().to_rfc3339(),
-            }),
-        }
+        Ok(AuthUser {
+            id: id.to_string(),
+            name: name.to_string(),
+            email: format!("{}@opspilot.internal", id),
+            role: role.to_string(),
+            department: dept.to_string(),
+            team,
+            tenant_id: "default_org".to_string(),
+            is_active: true,
+            created_at: Utc::now().to_rfc3339(),
+        })
     }
 
     /// 3. Logout

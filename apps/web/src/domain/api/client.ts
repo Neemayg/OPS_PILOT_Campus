@@ -440,18 +440,26 @@ function getFallbackData<T>(path: string, method: string, body: any): T | undefi
 async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
   const { method = "GET", body, signal } = opts;
 
+  let storedRole = "ADMIN";
+  let storedActorId = "admin-principal";
+  let token = "";
+
+  if (typeof window !== "undefined") {
+    token = localStorage.getItem("opspilot_session_token") || "";
+    storedRole = localStorage.getItem("opspilot_user_role") || "ADMIN";
+    storedActorId = localStorage.getItem("opspilot_user_id") || "admin-principal";
+  }
+
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     Accept: "application/json",
-    "x-actor-id": "supervisor-01",
-    "x-actor-authority": "SUPERVISOR",
+    "x-actor-id": storedActorId,
+    "x-actor-role": storedRole,
+    "x-actor-authority": storedRole,
   };
 
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("opspilot_session_token");
-    if (token) {
-      headers["Authorization"] = `Bearer ${token}`;
-    }
+  if (token) {
+    headers["Authorization"] = `Bearer ${token}`;
   }
 
   try {

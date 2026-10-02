@@ -24,11 +24,11 @@ impl ToString for UserRole {
 impl UserRole {
     pub fn from_str(s: &str) -> Self {
         match s.to_uppercase().as_str() {
-            "REPORTER" => UserRole::Reporter,
-            "TRIAGE_MANAGER" | "MANAGER" => UserRole::TriageManager,
-            "TECHNICIAN" => UserRole::Technician,
-            "SUPERVISOR" | "VERIFIER" => UserRole::Supervisor,
-            "ADMIN" => UserRole::Admin,
+            "REPORTER" | "USER" | "STUDENT" | "TEACHER" => UserRole::Reporter,
+            "TRIAGE_MANAGER" | "MANAGER" | "TRIAGE" | "DEPARTMENT_MANAGER" | "FACILITY_MANAGER" => UserRole::TriageManager,
+            "TECHNICIAN" | "TECH" | "FIELD_ENGINEER" => UserRole::Technician,
+            "SUPERVISOR" | "VERIFIER" | "LEAD_VERIFIER" | "INSPECTOR" => UserRole::Supervisor,
+            "ADMIN" | "ADMINISTRATOR" | "SYSTEM_ADMIN" => UserRole::Admin,
             _ => UserRole::Reporter,
         }
     }
