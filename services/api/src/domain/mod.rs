@@ -18,5 +18,17 @@ pub mod predictive;
 pub mod automation;
 pub mod learning;
 pub mod correlation;
+pub mod orchestration;
+pub mod state_intelligence;
+pub mod predictive_maintenance;
+pub mod fleet_planning;
+pub mod field_execution;
+pub mod outcome_verification;
+
+
+
+
+
+
 
 

@@ -339,10 +339,199 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             "/api/v1/correlation/metrics",
             get(handlers::correlation::get_correlation_metrics),
         )
-
+        // Phase 21 — Multi-Team Resolution Orchestration & Work Packages
+        .route(
+            "/api/v1/orchestration/overview",
+            get(handlers::orchestration::get_orchestration_overview),
+        )
+        .route(
+            "/api/v1/orchestration/plans/propose",
+            post(handlers::orchestration::propose_plan),
+        )
+        .route(
+            "/api/v1/orchestration/plans/review",
+            post(handlers::orchestration::review_plan),
+        )
+        .route(
+            "/api/v1/orchestration/plans/:id/execute",
+            post(handlers::orchestration::execute_plan),
+        )
+        .route(
+            "/api/v1/orchestration/work-packages",
+            get(handlers::orchestration::list_work_packages),
+        )
+        .route(
+            "/api/v1/orchestration/what-if-plan",
+            post(handlers::orchestration::run_what_if_plan),
+        )
+        // Phase 22 — Live Asset & Environmental State Intelligence
+        .route(
+            "/api/v1/state/overview",
+            get(handlers::state_intelligence::get_state_overview),
+        )
+        .route(
+            "/api/v1/state/telemetry",
+            post(handlers::state_intelligence::ingest_telemetry),
+        )
+        .route(
+            "/api/v1/state/assets/:id",
+            get(handlers::state_intelligence::get_asset_digital_state),
+        )
+        .route(
+            "/api/v1/state/assets/:id/timeline",
+            get(handlers::state_intelligence::get_state_timeline),
+        )
+        .route(
+            "/api/v1/state/what-if-simulation",
+            post(handlers::state_intelligence::run_what_if_simulation),
+        )
+        // Phase 23 — Predictive Maintenance & Failure Forecasting
+        .route(
+            "/api/v1/predictive-maintenance/overview",
+            get(handlers::predictive_maintenance::get_predictive_overview),
+        )
+        .route(
+            "/api/v1/predictive-maintenance/health/:asset_id",
+            get(handlers::predictive_maintenance::get_asset_health),
+        )
+        .route(
+            "/api/v1/predictive-maintenance/trend/:asset_id/:metric",
+            get(handlers::predictive_maintenance::analyze_telemetry_trend),
+        )
+        .route(
+            "/api/v1/predictive-maintenance/risk-signal/:asset_id",
+            get(handlers::predictive_maintenance::evaluate_failure_risk_signal),
+        )
+        .route(
+            "/api/v1/predictive-maintenance/recommendation/:asset_id",
+            post(handlers::predictive_maintenance::generate_governed_recommendation),
+        )
+        .route(
+            "/api/v1/predictive-maintenance/history/:asset_id",
+            get(handlers::predictive_maintenance::get_maintenance_history),
+        )
+        .route(
+            "/api/v1/predictive-maintenance/history",
+            post(handlers::predictive_maintenance::record_maintenance_history),
+        )
+        .route(
+            "/api/v1/predictive-maintenance/what-if/:asset_id",
+            post(handlers::predictive_maintenance::run_what_if_maintenance_simulation),
+        )
+        // Phase 24 — Preventive Maintenance Planning & Fleet Optimization
+        .route(
+            "/api/v1/fleet-planning/overview",
+            get(handlers::fleet_planning::get_preventive_planning_overview),
+        )
+        .route(
+            "/api/v1/fleet-planning/portfolio",
+            get(handlers::fleet_planning::get_fleet_portfolio),
+        )
+        .route(
+            "/api/v1/fleet-planning/queue",
+            get(handlers::fleet_planning::get_maintenance_priority_queue),
+        )
+        .route(
+            "/api/v1/fleet-planning/location-batches",
+            get(handlers::fleet_planning::get_location_batch_opportunities),
+        )
+        .route(
+            "/api/v1/fleet-planning/plans/propose",
+            post(handlers::fleet_planning::propose_maintenance_plan),
+        )
+        .route(
+            "/api/v1/fleet-planning/plans/review",
+            post(handlers::fleet_planning::review_maintenance_plan),
+        )
+        .route(
+            "/api/v1/fleet-planning/what-if",
+            post(handlers::fleet_planning::run_plan_what_if_simulation),
+        )
+        // Phase 25 — Field Execution Intelligence & Technician Copilot
+        .route(
+            "/api/v1/field/overview",
+            get(handlers::field_execution::get_field_execution_overview),
+        )
+        .route(
+            "/api/v1/field/context/:task_id",
+            get(handlers::field_execution::get_task_context_pack),
+        )
+        .route(
+            "/api/v1/field/sop-step",
+            post(handlers::field_execution::update_sop_step_status),
+        )
+        .route(
+            "/api/v1/field/evidence",
+            post(handlers::field_execution::submit_field_evidence),
+        )
+        .route(
+            "/api/v1/field/copilot",
+            post(handlers::field_execution::query_field_copilot),
+        )
+        .route(
+            "/api/v1/field/deviation",
+            post(handlers::field_execution::report_field_deviation),
+        )
+        .route(
+            "/api/v1/field/deviation/review",
+            post(handlers::field_execution::review_field_deviation),
+        )
+        .route(
+            "/api/v1/field/verification-readiness/:task_id",
+            get(handlers::field_execution::check_verification_readiness),
+        )
+        // Phase 26 — Outcome Verification & Operational Closure
+        .route(
+            "/api/v1/outcome/overview",
+            get(handlers::outcome_verification::get_outcome_overview),
+        )
+        .route(
+            "/api/v1/outcome/incidents/:id/verification",
+            get(handlers::outcome_verification::check_verification_readiness),
+        )
+        .route(
+            "/api/v1/outcome/verify",
+            post(handlers::outcome_verification::evaluate_verification),
+        )
+        .route(
+            "/api/v1/outcome/:id/approve",
+            post(handlers::outcome_verification::close_incident),
+        )
+        .route(
+            "/api/v1/outcome/:id/reject",
+            post(handlers::outcome_verification::reject_closure),
+        )
+        .route(
+            "/api/v1/outcome/:id/rework",
+            post(handlers::outcome_verification::request_rework),
+        )
+        .route(
+            "/api/v1/outcome/:id/close",
+            post(handlers::outcome_verification::close_incident),
+        )
+        .route(
+            "/api/v1/outcome/:id/reopen",
+            post(handlers::outcome_verification::reopen_incident),
+        )
+        .route(
+            "/api/v1/outcome/incidents/:id/timeline",
+            get(handlers::outcome_verification::get_incident_verification_timeline),
+        )
+        .route(
+            "/api/v1/outcome/assets/:id/history",
+            get(handlers::outcome_verification::get_asset_outcome_history),
+        )
+        .route(
+            "/api/v1/outcome/what-if-closure",
+            post(handlers::outcome_verification::run_what_if_closure),
+        )
 
         .layer(Extension(config))
+
+
+
         .layer(cors)
         .layer(TraceLayer::new_for_http())
         .with_state(state)
 }
+

@@ -10,5 +10,17 @@ pub mod automation_service;
 pub mod decision_intelligence_service;
 pub mod learning_service;
 pub mod correlation_service;
+pub mod orchestration_service;
+pub mod state_intelligence_service;
+pub mod predictive_maintenance_service;
+pub mod fleet_planning_service;
+pub mod field_execution_service;
+pub mod outcome_verification_service;
+
+
+
+
+
+
 
 

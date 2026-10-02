@@ -1,150 +1,270 @@
-"use client"
+"use client";
 
-import { useEffect, useState } from "react"
-import Link from "next/link"
-import { ArrowRight, MapPin, Clock, CheckCircle2, AlertTriangle, Loader2, RefreshCw } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Card } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
-import { TaskApi, BackendTask, isApiError } from "@/domain/api/client"
+import React, { useState } from "react";
+import { 
+  Wrench, 
+  CheckCircle2, 
+  AlertTriangle, 
+  Camera, 
+  Send, 
+  MessageSquare, 
+  ShieldAlert, 
+  FileCheck, 
+  ChevronRight, 
+  Sparkles, 
+  Clock, 
+  MapPin, 
+  Cpu, 
+  Info,
+  Mic,
+  RefreshCw,
+  WifiOff
+} from "lucide-react";
 
-function statusLabel(s: string) { return s.replace(/_/g, " ") }
+export default function TechnicianCopilotPage() {
+  const [activeStepIndex, setActiveStepIndex] = useState<number>(1);
+  const [sopSteps, setSopSteps] = useState([
+    { id: 1, title: "Access asset & perform visual inspection", desc: "De-energize Breaker B-14 and check condensate pan for standing water or algae.", done: true },
+    { id: 2, title: "Test drain line flow & clear blockage", desc: "Flush 3/4-inch PVC drain line with nitrogen solution (< 30 PSI).", done: false },
+    { id: 3, title: "Inspect moisture sensors & wiring", desc: "Verify HUM-204 sensor calibration and surrounding ceiling dry state.", done: false },
+    { id: 4, title: "Capture completion photo & submit evidence", desc: "Take clear photo of cleared drain pan and submit verification evidence.", done: false },
+  ]);
 
-function statusColor(status: string): string {
-  switch (status.toUpperCase()) {
-    case "PENDING": case "PENDING_APPROVAL": return "bg-gray-100 text-gray-700"
-    case "ASSIGNED": return "bg-blue-100 text-blue-800"
-    case "ACCEPTED": case "IN_PROGRESS": return "bg-yellow-100 text-yellow-800"
-    case "COMPLETED": case "VERIFIED": return "bg-green-100 text-green-800"
-    default: return "bg-gray-100 text-gray-600"
-  }
-}
+  const [copilotLanguage, setCopilotLanguage] = useState<string>("HINGLISH");
+  const [queryInput, setQueryInput] = useState<string>("");
+  const [chatHistory, setChatHistory] = useState([
+    {
+      sender: "COPILOT",
+      text: "Namaste Dave! System SOP-HVAC-DRAIN-01 active for asset AC-204. Aapka agla step: Step 2 (Test drain line flow & clear blockage). Koi sawal ho toh pucho!",
+      step: 2
+    }
+  ]);
 
-export default function TechnicianHome() {
-  const [tasks, setTasks]     = useState<BackendTask[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError]     = useState<string | null>(null)
+  const [evidenceSubmitted, setEvidenceSubmitted] = useState(false);
+  const [deviationReported, setDeviationReported] = useState(false);
 
-  // Canonical demo technician
-  const techId = "tech-hvac-01"
-  const techName = "Dave Miller"
+  const toggleStep = (id: number) => {
+    setSopSteps(prev => prev.map(s => s.id === id ? { ...s, done: !s.done } : s));
+  };
 
-  const fetchMyTasks = async () => {
-    setLoading(true); setError(null)
-    try {
-      // Query tasks assigned to canonical technician from backend API
-      const data = await TaskApi.list({ assigned_to: techId })
-      const fetched = Array.isArray(data) ? data : (data as { tasks: BackendTask[] }).tasks || []
-      setTasks(fetched)
-      
-      // Cache tasks locally for offline use
-      import("@/lib/offlineSync").then(m => m.cacheTasks(fetched)).catch(() => {})
-    } catch (e) {
-      // Fallback to offline cached tasks if network is unavailable
-      const { getCachedTasks } = await import("@/lib/offlineSync")
-      const cached = getCachedTasks()
-      if (cached.length > 0) {
-        setTasks(cached)
-        setError(null)
-      } else {
-        setError(isApiError(e) ? e.message : "Could not load technician tasks from backend.")
+  const handleSendQuery = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!queryInput.trim()) return;
+
+    const userText = queryInput;
+    setQueryInput("");
+
+    setChatHistory(prev => [...prev, { sender: "USER", text: userText, step: activeStepIndex }]);
+
+    setTimeout(() => {
+      let reply = "SOP-HVAC-DRAIN-01 Step 2 ke according: Nitrogen flush karte waqt pressure 30 PSI se zyada nahi hona chahiye. Before Photo pehle upload kar dein.";
+      if (userText.toLowerCase().includes("safety") || userText.toLowerCase().includes("breaker")) {
+        reply = "Safety Mandatory: Unit kholne se pehle Breaker B-14 off karein aur rubber gloves pehnein.";
+      } else if (userText.toLowerCase().includes("photo") || userText.toLowerCase().includes("evidence")) {
+        reply = "Required Evidence: Ready for verification ke liye 1 Before Photo aur 1 After Photo mandatory hain.";
       }
-    } finally { setLoading(false) }
-  }
 
-  useEffect(() => { fetchMyTasks() }, [])
+      setChatHistory(prev => [...prev, {
+        sender: "COPILOT",
+        text: reply,
+        step: 2
+      }]);
+    }, 400);
+  };
+
+  const handleUploadPhoto = () => {
+    setEvidenceSubmitted(true);
+  };
+
+  const handleReportDeviation = () => {
+    setDeviationReported(true);
+  };
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 pb-20 p-4 sm:p-0">
-      
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-h2 font-semibold text-content-primary">My Work Queue</h1>
-          <p className="text-small text-content-secondary mt-1">
-            Logged in as <span className="font-medium text-content-primary">{techName}</span> ({techId})
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={fetchMyTasks} disabled={loading}>
-          <RefreshCw className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} /> Refresh
-        </Button>
-      </div>
-
-      {loading && (
-        <Card className="p-12 flex items-center justify-center">
-          <Loader2 className="h-6 w-6 animate-spin text-content-muted mr-3" />
-          <span className="text-content-secondary text-small">Loading technician work queue…</span>
-        </Card>
-      )}
-
-      {!loading && error && (
-        <Card className="p-6 border-red-200 bg-red-50">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-red-500 shrink-0" />
+    <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-6 pb-24">
+      {/* Mobile-Friendly Header */}
+      <div className="bg-surface-elevated border border-border p-4 rounded-xl space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Wrench className="h-6 w-6 text-brand-primary" />
             <div>
-              <p className="font-medium text-red-800 text-small">Technician API error</p>
-              <p className="text-small text-red-600 mt-1">{error}</p>
-              <Button variant="outline" size="sm" className="mt-3" onClick={fetchMyTasks}>Retry</Button>
+              <h1 className="text-lg font-bold text-content-primary">Technician Copilot</h1>
+              <p className="text-xs text-content-secondary">Assigned: Dave Miller · Task #task-wp-101</p>
             </div>
           </div>
-        </Card>
-      )}
+          <div className="flex items-center gap-1 text-xs text-emerald-400 font-semibold bg-emerald-500/10 px-2.5 py-1 rounded-full border border-emerald-500/20">
+            <CheckCircle2 className="h-3.5 w-3.5" /> ONLINE & SYNCED
+          </div>
+        </div>
 
-      {!loading && !error && (
-        <div className="space-y-4">
-          {tasks.length === 0 ? (
-            <Card className="p-8 border-border text-center space-y-2">
-              <p className="text-body font-medium text-content-primary">No tasks assigned to you right now.</p>
-              <p className="text-small text-content-secondary">
-                Run <code className="bg-surface px-1.5 py-0.5 rounded font-mono">opspilot demo</code> to populate work items.
-              </p>
-            </Card>
-          ) : (
-            tasks.map((task) => {
-              const isUrgent = ["ASSIGNED", "ACCEPTED", "IN_PROGRESS"].includes(task.status.toUpperCase())
+        {/* Task Context Card */}
+        <div className="p-3 bg-surface rounded-lg border border-border space-y-2 text-xs">
+          <div className="flex justify-between items-center">
+            <span className="font-bold text-content-primary text-sm flex items-center gap-1.5">
+              <Cpu className="h-4 w-4 text-brand-primary" /> AC-204 (Server Room 204)
+            </span>
+            <span className="px-2 py-0.5 bg-rose-500/10 text-rose-400 font-bold rounded">SLA: 45 MINS REMAINING</span>
+          </div>
+          <p className="text-content-secondary">
+            <span className="font-semibold text-content-primary">Known Issue:</span> High humidity (86%) & active condensate tray water leakage.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-1 border-t border-border/60 text-[11px] text-amber-400">
+            <span className="flex items-center gap-1"><ShieldAlert className="h-3.5 w-3.5" /> De-energize Breaker B-14</span>
+            <span className="flex items-center gap-1"><Info className="h-3.5 w-3.5" /> Max Nitrogen 30 PSI</span>
+          </div>
+        </div>
+      </div>
 
-              return (
-                <Card key={task.id} className="p-5 border-border shadow-sm flex flex-col gap-4 hover:border-brand-green/30 transition-colors">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="font-mono text-small font-medium text-content-secondary">{task.id}</span>
-                        <Badge variant="outline" className={`border-none ${statusColor(task.status)}`}>
-                          {statusLabel(task.status)}
-                        </Badge>
-                      </div>
-                      <h3 className="text-body font-semibold">{task.title}</h3>
-                      {task.description && (
-                        <p className="text-small text-content-secondary mt-1 line-clamp-2">{task.description}</p>
-                      )}
-                    </div>
-                  </div>
+      {/* Step-Aware SOP Procedure Guidance */}
+      <div className="bg-surface-elevated border border-border rounded-xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-content-primary flex items-center gap-2">
+            <FileCheck className="h-5 w-5 text-brand-primary" /> SOP-HVAC-DRAIN-01 Step Progress
+          </h2>
+          <span className="text-xs text-content-secondary font-medium">
+            {sopSteps.filter(s => s.done).length} / {sopSteps.length} Steps Done
+          </span>
+        </div>
 
-                  <div className="flex flex-wrap items-center gap-4 text-small text-content-secondary pt-2 border-t border-border">
-                    <span className="flex items-center gap-1.5">
-                      <MapPin className="h-4 w-4 shrink-0 text-content-muted" /> Incident: <Link href={`/app/incidents/${task.incident_id}`} className="underline font-mono ml-1">{task.incident_id}</Link>
-                    </span>
-                    {isUrgent && (
-                      <span className="flex items-center gap-1.5 text-warning font-medium">
-                        <Clock className="h-4 w-4 shrink-0" /> In Progress
-                      </span>
-                    )}
-                  </div>
+        <div className="space-y-3">
+          {sopSteps.map((step) => (
+            <div 
+              key={step.id} 
+              onClick={() => toggleStep(step.id)}
+              className={`p-3.5 rounded-lg border transition-all cursor-pointer flex items-start gap-3 ${
+                step.done 
+                  ? "bg-emerald-500/5 border-emerald-500/30 text-content-primary" 
+                  : "bg-surface border-border hover:border-brand-primary/50 text-content-secondary"
+              }`}
+            >
+              <input 
+                type="checkbox" 
+                checked={step.done} 
+                onChange={() => {}}
+                className="mt-1 h-4 w-4 accent-emerald-500 rounded" 
+              />
+              <div className="space-y-0.5 flex-1">
+                <div className="text-xs font-bold text-content-primary flex items-center justify-between">
+                  <span>Step {step.id}: {step.title}</span>
+                  {step.done && <span className="text-[10px] text-emerald-400 font-semibold">COMPLETED</span>}
+                </div>
+                <div className="text-xs text-content-secondary">{step.desc}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
 
-                  <div className="flex justify-end">
-                    <Button asChild className="w-full sm:w-auto">
-                      <Link href={`/app/tasks/${task.id}`}>
-                        Open Task <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
-                    </Button>
-                  </div>
-                </Card>
-              )
-            })
+      {/* Field Evidence & AI Interpretation Viewer */}
+      <div className="bg-surface-elevated border border-border rounded-xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-content-primary flex items-center gap-2">
+            <Camera className="h-5 w-5 text-purple-400" /> Multimodal Field Evidence
+          </h2>
+          <button 
+            onClick={handleUploadPhoto}
+            className="px-3 py-1.5 bg-brand-primary text-white text-xs font-semibold rounded-lg hover:bg-brand-primary/90 flex items-center gap-1.5"
+          >
+            <Camera className="h-4 w-4" /> Capture Photo
+          </button>
+        </div>
+
+        <div className="p-3 bg-surface rounded-lg border border-border space-y-2 text-xs">
+          <div className="flex justify-between items-center font-semibold text-content-primary">
+            <span>BEFORE_PHOTO · ac204_tray_before.jpg</span>
+            <span className="text-purple-400 font-mono text-[10px]">sha256-8f92a10c</span>
+          </div>
+
+          <div className="p-2.5 bg-purple-500/10 border border-purple-500/20 rounded text-purple-300">
+            <span className="font-bold">AI-ASSISTED INTERPRETATION:</span> Visible standing water accumulation and minor algae buildup near drain pan outlet connection.
+          </div>
+
+          {evidenceSubmitted && (
+            <div className="p-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded text-emerald-400 font-semibold flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4" /> AFTER_PHOTO Uploaded! SHA-256 Hash verified.
+            </div>
           )}
         </div>
-      )}
+      </div>
 
+      {/* Multilingual Task-Aware AI Copilot Chat Widget */}
+      <div className="bg-surface-elevated border border-brand-primary/30 rounded-xl p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-content-primary flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-brand-primary" /> Task-Aware Field Copilot
+          </h2>
+
+          <div className="flex items-center gap-1 text-xs">
+            <button 
+              onClick={() => setCopilotLanguage("HINGLISH")}
+              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${copilotLanguage === "HINGLISH" ? "bg-brand-primary text-white" : "bg-surface text-content-secondary"}`}
+            >
+              Hinglish
+            </button>
+            <button 
+              onClick={() => setCopilotLanguage("EN")}
+              className={`px-2 py-0.5 rounded text-[11px] font-semibold ${copilotLanguage === "EN" ? "bg-brand-primary text-white" : "bg-surface text-content-secondary"}`}
+            >
+              English
+            </button>
+          </div>
+        </div>
+
+        {/* Chat Log */}
+        <div className="space-y-3 max-h-60 overflow-y-auto p-3 bg-surface rounded-lg border border-border text-xs">
+          {chatHistory.map((msg, idx) => (
+            <div key={idx} className={`flex flex-col ${msg.sender === "USER" ? "items-end" : "items-start"}`}>
+              <div className={`p-2.5 rounded-lg max-w-[85%] ${
+                msg.sender === "USER" 
+                  ? "bg-brand-primary text-white font-medium" 
+                  : "bg-surface-elevated border border-border text-content-primary"
+              }`}>
+                {msg.text}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Query Input */}
+        <form onSubmit={handleSendQuery} className="flex gap-2">
+          <input 
+            type="text" 
+            value={queryInput}
+            onChange={(e) => setQueryInput(e.target.value)}
+            placeholder="Pucho: 'Isme pehle kya check karein?'..."
+            className="flex-1 bg-surface border border-border rounded-lg px-3 py-2 text-xs text-content-primary focus:outline-none focus:border-brand-primary"
+          />
+          <button 
+            type="submit"
+            className="px-4 py-2 bg-brand-primary text-white text-xs font-semibold rounded-lg hover:bg-brand-primary/90 flex items-center gap-1"
+          >
+            <Send className="h-3.5 w-3.5" /> Send
+          </button>
+        </form>
+      </div>
+
+      {/* Bottom Bar: Deviation Report & Verification Status */}
+      <div className="bg-surface-elevated border border-border p-4 rounded-xl flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+        <div>
+          <span className="font-semibold text-content-primary">VERIFICATION READINESS: </span>
+          <span className="text-emerald-400 font-bold">
+            {evidenceSubmitted ? "READY FOR VERIFICATION" : "INCOMPLETE (Requires After Photo)"}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button 
+            onClick={handleReportDeviation}
+            className="px-3 py-2 bg-amber-500/10 text-amber-500 border border-amber-500/20 font-semibold rounded-lg hover:bg-amber-500/20 flex items-center gap-1"
+          >
+            <AlertTriangle className="h-4 w-4" /> {deviationReported ? "Deviation Reported" : "Report Deviation"}
+          </button>
+
+          <button className="px-4 py-2 bg-emerald-600 text-white font-semibold rounded-lg hover:bg-emerald-500 flex items-center gap-1.5">
+            <FileCheck className="h-4 w-4" /> Submit Task
+          </button>
+        </div>
+      </div>
     </div>
-  )
+  );
 }

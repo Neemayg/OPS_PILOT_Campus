@@ -684,6 +684,361 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
             avg_triage_time_reduction_pct REAL NOT NULL DEFAULT 0.0,
             last_updated_at TEXT NOT NULL
         );
+
+        -- Phase 21: Multi-Team Resolution Orchestration & Work Packages
+        CREATE TABLE IF NOT EXISTS resolution_plans (
+            id TEXT PRIMARY KEY,
+            incident_id TEXT NOT NULL,
+            cluster_id TEXT,
+            objective TEXT NOT NULL,
+            strategy TEXT NOT NULL,
+            strategy_rationale TEXT NOT NULL,
+            proposed_tasks TEXT NOT NULL DEFAULT '[]',
+            dependencies TEXT NOT NULL DEFAULT '[]',
+            required_teams TEXT NOT NULL DEFAULT '[]',
+            priority TEXT NOT NULL DEFAULT 'P2',
+            requires_supervisor_approval INTEGER NOT NULL DEFAULT 1,
+            verification_procedure TEXT NOT NULL,
+            expected_outcome TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'PROPOSED',
+            governance_status TEXT NOT NULL DEFAULT 'PERMITTED',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_resolution_plans_incident ON resolution_plans (incident_id);
+        CREATE INDEX IF NOT EXISTS ix_resolution_plans_tenant ON resolution_plans (tenant_id);
+
+        CREATE TABLE IF NOT EXISTS work_packages (
+            id TEXT PRIMARY KEY,
+            resolution_plan_id TEXT NOT NULL,
+            incident_id TEXT NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            total_tasks INTEGER NOT NULL DEFAULT 0,
+            completed_tasks INTEGER NOT NULL DEFAULT 0,
+            blocked_tasks INTEGER NOT NULL DEFAULT 0,
+            participating_teams TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL DEFAULT 'PLANNED',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_work_packages_incident ON work_packages (incident_id);
+
+        CREATE TABLE IF NOT EXISTS planned_tasks (
+            id TEXT PRIMARY KEY,
+            plan_id TEXT NOT NULL,
+            work_package_id TEXT,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            assigned_team TEXT NOT NULL,
+            assigned_user_id TEXT,
+            sequence_order INTEGER NOT NULL DEFAULT 1,
+            resource_req TEXT NOT NULL DEFAULT '{}',
+            dependencies TEXT NOT NULL DEFAULT '[]',
+            is_blocked INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'PLANNED',
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS task_dependencies (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            depends_on_task_id TEXT NOT NULL,
+            dependency_type TEXT NOT NULL DEFAULT 'HARD_PREREQUISITE'
+        );
+
+        CREATE TABLE IF NOT EXISTS resolution_plan_reviews (
+            id TEXT PRIMARY KEY,
+            plan_id TEXT NOT NULL,
+            action TEXT NOT NULL,
+            reviewed_by TEXT NOT NULL,
+            notes TEXT,
+            created_at TEXT NOT NULL
+        );
+
+        -- Phase 22: Live Asset & Environmental State Intelligence
+        CREATE TABLE IF NOT EXISTS operational_states (
+            asset_id TEXT PRIMARY KEY,
+            location_id TEXT NOT NULL,
+            operational_status TEXT NOT NULL DEFAULT 'HEALTHY',
+            environmental_conditions TEXT NOT NULL DEFAULT '{}',
+            active_anomalies_count INTEGER NOT NULL DEFAULT 0,
+            active_incidents_count INTEGER NOT NULL DEFAULT 0,
+            open_work_count INTEGER NOT NULL DEFAULT 0,
+            risk_level TEXT NOT NULL DEFAULT 'LOW',
+            last_observed_at TEXT NOT NULL,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org'
+        );
+        CREATE INDEX IF NOT EXISTS ix_op_states_status ON operational_states (operational_status);
+        CREATE INDEX IF NOT EXISTS ix_op_states_tenant ON operational_states (tenant_id);
+
+        CREATE TABLE IF NOT EXISTS telemetry_observations (
+            id TEXT PRIMARY KEY,
+            sensor_id TEXT NOT NULL,
+            asset_id TEXT NOT NULL,
+            location_id TEXT NOT NULL,
+            metric_name TEXT NOT NULL,
+            observed_value REAL NOT NULL,
+            unit TEXT NOT NULL,
+            is_simulated INTEGER NOT NULL DEFAULT 1,
+            sensor_health TEXT NOT NULL DEFAULT 'NORMAL',
+            interpretation TEXT NOT NULL DEFAULT 'NORMAL_OBSERVATION',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            timestamp TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_telemetry_asset ON telemetry_observations (asset_id);
+        CREATE INDEX IF NOT EXISTS ix_telemetry_sensor ON telemetry_observations (sensor_id);
+
+        CREATE TABLE IF NOT EXISTS anomaly_reports (
+            id TEXT PRIMARY KEY,
+            sensor_id TEXT NOT NULL,
+            asset_id TEXT NOT NULL,
+            metric_name TEXT NOT NULL,
+            observed_value REAL NOT NULL,
+            expected_min REAL NOT NULL,
+            expected_max REAL NOT NULL,
+            detection_rule TEXT NOT NULL,
+            confidence_score REAL NOT NULL DEFAULT 0.85,
+            explanation TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'ACTIVE',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            timestamp TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_anomalies_asset ON anomaly_reports (asset_id);
+        CREATE INDEX IF NOT EXISTS ix_anomalies_status ON anomaly_reports (status);
+
+        CREATE TABLE IF NOT EXISTS operational_baselines (
+            id TEXT PRIMARY KEY,
+            asset_id TEXT NOT NULL,
+            metric_name TEXT NOT NULL,
+            expected_min REAL NOT NULL,
+            expected_max REAL NOT NULL,
+            mean_value REAL NOT NULL,
+            std_deviation REAL NOT NULL,
+            sample_count INTEGER NOT NULL DEFAULT 100,
+            window_days INTEGER NOT NULL DEFAULT 30,
+            freshness_timestamp TEXT NOT NULL
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS uix_baseline_asset_metric ON operational_baselines (asset_id, metric_name);
+
+        CREATE TABLE IF NOT EXISTS state_transitions (
+            id TEXT PRIMARY KEY,
+            asset_id TEXT NOT NULL,
+            timestamp TEXT NOT NULL,
+            event_type TEXT NOT NULL,
+            actor TEXT NOT NULL,
+            previous_state TEXT NOT NULL,
+            new_state TEXT NOT NULL,
+            description TEXT NOT NULL,
+            metadata TEXT NOT NULL DEFAULT '{}'
+        );
+        CREATE INDEX IF NOT EXISTS ix_transitions_asset ON state_transitions (asset_id);
+
+        -- Phase 23: Predictive Maintenance & Failure Forecasting
+        CREATE TABLE IF NOT EXISTS asset_health_records (
+            asset_id TEXT PRIMARY KEY,
+            current_health_state TEXT NOT NULL DEFAULT 'HEALTHY',
+            contributing_factors TEXT NOT NULL DEFAULT '[]',
+            observation_window_days INTEGER NOT NULL DEFAULT 30,
+            supporting_evidence TEXT NOT NULL DEFAULT '[]',
+            freshness_timestamp TEXT NOT NULL,
+            confidence_level TEXT NOT NULL DEFAULT 'MEDIUM_CONFIDENCE',
+            tenant_id TEXT NOT NULL DEFAULT 'default_org'
+        );
+        CREATE INDEX IF NOT EXISTS ix_asset_health_state ON asset_health_records (current_health_state);
+
+        CREATE TABLE IF NOT EXISTS failure_risk_signals (
+            id TEXT PRIMARY KEY,
+            asset_id TEXT NOT NULL,
+            risk_state TEXT NOT NULL DEFAULT 'ELEVATED',
+            failure_horizon TEXT NOT NULL DEFAULT 'WATCH',
+            potential_issue TEXT NOT NULL,
+            recommended_next_step TEXT NOT NULL,
+            evidence TEXT NOT NULL DEFAULT '[]',
+            confidence_score REAL NOT NULL DEFAULT 0.85,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_risk_signals_asset ON failure_risk_signals (asset_id);
+
+        CREATE TABLE IF NOT EXISTS predictive_maintenance_recommendations (
+            id TEXT PRIMARY KEY,
+            asset_id TEXT NOT NULL,
+            proposed_action TEXT NOT NULL,
+            reasoning TEXT NOT NULL,
+            urgency TEXT NOT NULL DEFAULT 'MEDIUM',
+            expected_consequence TEXT NOT NULL,
+            required_team TEXT NOT NULL,
+            required_skill TEXT NOT NULL,
+            policy_permissibility TEXT NOT NULL DEFAULT 'PERMITTED',
+            confidence_level TEXT NOT NULL DEFAULT 'HIGH_CONFIDENCE',
+            status TEXT NOT NULL DEFAULT 'PROPOSED',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_pred_maint_asset ON predictive_maintenance_recommendations (asset_id);
+
+        CREATE TABLE IF NOT EXISTS maintenance_history_records (
+            id TEXT PRIMARY KEY,
+            asset_id TEXT NOT NULL,
+            maintenance_type TEXT NOT NULL,
+            description TEXT NOT NULL,
+            performed_by TEXT NOT NULL,
+            verification_outcome TEXT NOT NULL,
+            completion_timestamp TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_maint_hist_asset ON maintenance_history_records (asset_id);
+
+        CREATE TABLE IF NOT EXISTS maintenance_plans (
+            id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            name TEXT NOT NULL,
+            planning_window TEXT NOT NULL DEFAULT 'Next 7 Days',
+            strategy TEXT NOT NULL DEFAULT 'RISK_FIRST',
+            candidate_assets_count INTEGER NOT NULL DEFAULT 0,
+            total_estimated_effort_hours REAL NOT NULL DEFAULT 0.0,
+            operational_disruption_level TEXT NOT NULL DEFAULT 'MODERATE',
+            approval_status TEXT NOT NULL DEFAULT 'PROPOSED',
+            policy_compliance_status TEXT NOT NULL DEFAULT 'COMPLIANT',
+            provenance_rationale TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_maint_plans_tenant ON maintenance_plans (tenant_id);
+
+        CREATE TABLE IF NOT EXISTS maintenance_queue_items (
+            id TEXT PRIMARY KEY,
+            asset_id TEXT NOT NULL,
+            asset_name TEXT NOT NULL,
+            location_id TEXT NOT NULL,
+            subsystem TEXT NOT NULL,
+            risk_state TEXT NOT NULL DEFAULT 'ELEVATED',
+            priority_score REAL NOT NULL DEFAULT 0.0,
+            recommended_action TEXT NOT NULL,
+            required_team TEXT NOT NULL,
+            required_skill TEXT NOT NULL,
+            estimated_effort_hours REAL NOT NULL DEFAULT 1.0,
+            overdue_days INTEGER NOT NULL DEFAULT 0,
+            contributing_evidence TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL DEFAULT 'QUEUED'
+        );
+        CREATE INDEX IF NOT EXISTS ix_maint_queue_asset ON maintenance_queue_items (asset_id);
+
+        CREATE TABLE IF NOT EXISTS field_evidence_records (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            asset_id TEXT NOT NULL,
+            evidence_type TEXT NOT NULL,
+            content_or_path TEXT NOT NULL,
+            technician_notes TEXT,
+            ai_interpretation TEXT,
+            integrity_hash TEXT NOT NULL,
+            captured_by TEXT NOT NULL,
+            timestamp TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_field_evid_task ON field_evidence_records (task_id);
+
+        CREATE TABLE IF NOT EXISTS task_sop_steps (
+            task_id TEXT NOT NULL,
+            step_number INTEGER NOT NULL,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            is_mandatory INTEGER NOT NULL DEFAULT 1,
+            is_completed INTEGER NOT NULL DEFAULT 0,
+            completed_at TEXT,
+            completed_by TEXT,
+            PRIMARY KEY (task_id, step_number)
+        );
+
+        CREATE TABLE IF NOT EXISTS field_deviations (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            asset_id TEXT NOT NULL,
+            deviation_type TEXT NOT NULL,
+            description TEXT NOT NULL,
+            recommended_plan_modification TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'REPORTED',
+            reported_by TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_field_dev_task ON field_deviations (task_id);
+
+        CREATE TABLE IF NOT EXISTS verification_records (
+            id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            incident_id TEXT NOT NULL,
+            work_package_id TEXT NOT NULL,
+            task_id TEXT NOT NULL,
+            asset_id TEXT NOT NULL,
+            verifier_id TEXT NOT NULL,
+            verifier_role TEXT NOT NULL DEFAULT 'SUPERVISOR',
+            status TEXT NOT NULL DEFAULT 'READY',
+            criteria TEXT NOT NULL DEFAULT '[]',
+            evidence TEXT NOT NULL DEFAULT '[]',
+            decision_rationale TEXT NOT NULL,
+            block_reasons TEXT NOT NULL DEFAULT '[]',
+            timestamp TEXT NOT NULL,
+            provenance TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_verif_rec_inc ON verification_records (incident_id);
+
+        CREATE TABLE IF NOT EXISTS operational_outcomes (
+            id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            incident_id TEXT NOT NULL,
+            asset_id TEXT NOT NULL,
+            intervention_performed TEXT NOT NULL,
+            expected_outcome TEXT NOT NULL,
+            actual_outcome TEXT NOT NULL,
+            outcome_status TEXT NOT NULL DEFAULT 'SUCCESSFUL',
+            verification_result TEXT NOT NULL DEFAULT 'PASSED',
+            downtime_hours REAL NOT NULL DEFAULT 0.0,
+            labor_effort_hours REAL NOT NULL DEFAULT 0.0,
+            sla_result TEXT NOT NULL DEFAULT 'SLA_MET',
+            recurrence_status TEXT NOT NULL DEFAULT 'NONE',
+            asset_state_before TEXT NOT NULL DEFAULT 'DEGRADED',
+            asset_state_after TEXT NOT NULL DEFAULT 'HEALTHY',
+            follow_up_required INTEGER NOT NULL DEFAULT 0,
+            preventive_recommendation_generated TEXT,
+            evidence_refs TEXT NOT NULL DEFAULT '[]',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_op_outcomes_inc ON operational_outcomes (incident_id);
+
+        CREATE TABLE IF NOT EXISTS closure_decisions (
+            id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            incident_id TEXT NOT NULL,
+            decision_type TEXT NOT NULL,
+            decision_maker_id TEXT NOT NULL,
+            decision_maker_role TEXT NOT NULL DEFAULT 'SUPERVISOR',
+            rationale TEXT NOT NULL,
+            policy_compliance_status TEXT NOT NULL DEFAULT 'COMPLIANT_POL201',
+            timestamp TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_closure_dec_inc ON closure_decisions (incident_id);
+
+        CREATE TABLE IF NOT EXISTS rework_requests (
+            id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL DEFAULT 'default_org',
+            incident_id TEXT NOT NULL,
+            requested_by TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'PENDING_REWORK',
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS recurrence_links (
+            id TEXT PRIMARY KEY,
+            previous_incident_id TEXT NOT NULL,
+            new_incident_id TEXT NOT NULL,
+            asset_id TEXT NOT NULL,
+            time_delta_hours REAL NOT NULL,
+            similarity_score REAL NOT NULL,
+            evidence_summary TEXT NOT NULL,
+            detected_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS ix_recurrence_prev ON recurrence_links (previous_incident_id);
         "#,
     )
     .execute(pool)
@@ -691,5 +1046,11 @@ async fn run_migrations(pool: &DbPool) -> Result<(), sqlx::Error> {
 
     Ok(())
 }
+
+
+
+
+
+
 
 
