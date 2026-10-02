@@ -11,11 +11,25 @@ pub struct Config {
     pub laya_service_url: String,
     pub knowledge_base_dir: String,
     pub auth_mode: String,
+    pub auth_provider: String,
     pub oidc_issuer: String,
     pub oidc_audience: String,
     pub oidc_secret: String,
+    pub oidc_client_id: String,
+    pub smtp_host: Option<String>,
+    pub smtp_port: u16,
+    pub smtp_username: Option<String>,
+    pub smtp_password: Option<String>,
+    pub email_from: String,
     pub whatsapp_verify_token: String,
     pub whatsapp_app_secret: String,
+    pub whatsapp_api_key: Option<String>,
+    pub sms_provider: Option<String>,
+    pub twilio_sid: Option<String>,
+    pub s3_endpoint: Option<String>,
+    pub s3_bucket: Option<String>,
+    pub s3_access_key: Option<String>,
+    pub s3_secret_key: Option<String>,
 }
 
 impl Config {
@@ -50,17 +64,39 @@ impl Config {
             env::var("KNOWLEDGE_BASE_DIR").unwrap_or_else(|_| "../../knowledge/okf".to_string());
 
         let auth_mode = env::var("OPSPILOT_AUTH_MODE").unwrap_or_else(|_| "demo".to_string());
+        let auth_provider = env::var("AUTH_PROVIDER").unwrap_or_else(|_| "local".to_string());
         let oidc_issuer = env::var("OIDC_ISSUER")
+            .or_else(|_| env::var("OIDC_ISSUER_URL"))
             .unwrap_or_else(|_| "https://auth.opspilot.internal/realms/opspilot".to_string());
         let oidc_audience =
             env::var("OIDC_AUDIENCE").unwrap_or_else(|_| "opspilot-api".to_string());
         let oidc_secret = env::var("OIDC_SECRET")
             .unwrap_or_else(|_| "opspilot-production-oidc-secret-key-2026".to_string());
+        let oidc_client_id = env::var("OIDC_CLIENT_ID")
+            .unwrap_or_else(|_| "opspilot-client".to_string());
+
+        let smtp_host = env::var("SMTP_HOST").ok();
+        let smtp_port = env::var("SMTP_PORT")
+            .ok()
+            .and_then(|p| p.parse().ok())
+            .unwrap_or(587);
+        let smtp_username = env::var("SMTP_USERNAME").ok();
+        let smtp_password = env::var("SMTP_PASSWORD").ok();
+        let email_from = env::var("EMAIL_FROM").unwrap_or_else(|_| "noreply@opspilot.internal".to_string());
 
         let whatsapp_verify_token = env::var("WHATSAPP_VERIFY_TOKEN")
             .unwrap_or_else(|_| "opspilot-whatsapp-verify-token".to_string());
         let whatsapp_app_secret = env::var("WHATSAPP_APP_SECRET")
             .unwrap_or_else(|_| "opspilot-whatsapp-app-secret-2026".to_string());
+        let whatsapp_api_key = env::var("WHATSAPP_API_KEY").ok();
+
+        let sms_provider = env::var("SMS_PROVIDER").ok();
+        let twilio_sid = env::var("TWILIO_SID").ok();
+
+        let s3_endpoint = env::var("S3_ENDPOINT").ok();
+        let s3_bucket = env::var("S3_BUCKET").ok();
+        let s3_access_key = env::var("S3_ACCESS_KEY").ok();
+        let s3_secret_key = env::var("S3_SECRET_KEY").ok();
 
         Config {
             database_url,
@@ -72,11 +108,25 @@ impl Config {
             laya_service_url,
             knowledge_base_dir,
             auth_mode,
+            auth_provider,
             oidc_issuer,
             oidc_audience,
             oidc_secret,
+            oidc_client_id,
+            smtp_host,
+            smtp_port,
+            smtp_username,
+            smtp_password,
+            email_from,
             whatsapp_verify_token,
             whatsapp_app_secret,
+            whatsapp_api_key,
+            sms_provider,
+            twilio_sid,
+            s3_endpoint,
+            s3_bucket,
+            s3_access_key,
+            s3_secret_key,
         }
     }
 }

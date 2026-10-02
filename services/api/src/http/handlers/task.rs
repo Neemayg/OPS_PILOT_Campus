@@ -116,6 +116,16 @@ pub async fn start_task(
     Ok(Json(resp))
 }
 
+pub async fn accept_task(
+    State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    Path(task_id): Path<String>,
+    headers: HeaderMap,
+) -> Result<Json<TaskResponse>, AppError> {
+    let (actor_id, _) = resolve_actor_info(&pool, &headers).await;
+    let resp = TaskWorkflowService::accept_task(&pool, &task_id, &actor_id).await?;
+    Ok(Json(resp))
+}
+
 pub async fn complete_task(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
     Path(task_id): Path<String>,

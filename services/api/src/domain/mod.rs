@@ -27,6 +27,9 @@ pub mod outcome_verification;
 pub mod rbac;
 pub mod notifications;
 pub mod operational_events;
+pub mod location;
+pub mod background_job;
+pub mod admin;
 
 
 

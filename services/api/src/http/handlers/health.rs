@@ -14,6 +14,14 @@ pub async fn health_check() -> impl IntoResponse {
     }))
 }
 
+pub async fn liveness_check() -> impl IntoResponse {
+    Json(json!({
+        "status": "LIVE",
+        "service": "opspilot-api",
+        "uptime": "healthy"
+    }))
+}
+
 pub async fn readiness_check(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
 ) -> Result<impl IntoResponse, AppError> {
@@ -28,7 +36,7 @@ pub async fn readiness_check(
     }
 
     Ok(Json(json!({
-        "status": "ready",
+        "status": "READY",
         "service": "opspilot-api",
         "checks": {
             "database": "connected",

@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge"
 import { PlusCircle, Clock, CheckCircle2, AlertCircle, FileText, Bell } from "lucide-react"
 import { IncidentApi, BackendIncident, NotificationsApi, NotificationItem } from "@/domain/api/client"
 
+import { RoleGuard } from "@/components/layout/RoleGuard"
+
 export default function ReporterDashboard() {
   const [incidents, setIncidents] = useState<BackendIncident[]>([])
   const [notifications, setNotifications] = useState<NotificationItem[]>([])
@@ -36,7 +38,8 @@ export default function ReporterDashboard() {
   const resolvedIncidents = incidents.filter(i => i.status === "resolved" || i.status === "RESOLVED" || i.status === "closed" || i.status === "CLOSED")
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-6">
+    <RoleGuard allowedRoles={["REPORTER"]}>
+      <div className="min-h-screen bg-slate-950 text-slate-100 p-6">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-800 pb-5">
@@ -144,5 +147,6 @@ export default function ReporterDashboard() {
         </div>
       </div>
     </div>
+    </RoleGuard>
   )
 }

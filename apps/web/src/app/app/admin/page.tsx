@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { ShieldAlert, Users, Wrench, Building2, Sliders, Cpu, Activity, RefreshCw } from "lucide-react"
-
+import { RoleGuard } from "@/components/layout/RoleGuard"
 const USERS_SEED = [
   { id: "reporter-teacher", name: "Prof. Ananya Sharma", role: "REPORTER", scope: "Academic Dept", status: "ACTIVE" },
   { id: "manager-sarah", name: "Sarah Jenkins", role: "TRIAGE_MANAGER", scope: "Facility Ops", status: "ACTIVE" },
@@ -17,6 +17,14 @@ const USERS_SEED = [
 const DEPARTMENTS = ["Facility Management", "Academic Department", "HVAC Operations", "IT Infrastructure", "Security & Safety"]
 
 export default function AdminDashboard() {
+  return (
+    <RoleGuard allowedRoles={["ADMIN"]}>
+      <AdminDashboardContent />
+    </RoleGuard>
+  )
+}
+
+function AdminDashboardContent() {
   const [activeTab, setActiveTab] = useState<"users" | "departments" | "integrations" | "policies">("users")
 
   return (

@@ -19,6 +19,7 @@ pub mod outcome_verification_service;
 pub mod rbac_service;
 pub mod notification_service;
 pub mod operational_event_service;
+pub mod job_engine;
 
 
 

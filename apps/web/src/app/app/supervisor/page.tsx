@@ -6,8 +6,17 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { CheckCircle2, XCircle, RotateCcw, AlertTriangle, FileCheck, ShieldCheck, Camera, Activity } from "lucide-react"
 import { TaskApi, OutcomeApi, OperationalEventsApi, BackendTask, OperationalEventItem } from "@/domain/api/client"
+import { RoleGuard } from "@/components/layout/RoleGuard"
 
 export default function SupervisorVerificationDashboard() {
+  return (
+    <RoleGuard allowedRoles={["SUPERVISOR", "ADMIN"]}>
+      <SupervisorVerificationDashboardContent />
+    </RoleGuard>
+  )
+}
+
+function SupervisorVerificationDashboardContent() {
   const [tasks, setTasks] = useState<BackendTask[]>([])
   const [selectedTask, setSelectedTask] = useState<BackendTask | null>(null)
   const [timeline, setTimeline] = useState<OperationalEventItem[]>([])

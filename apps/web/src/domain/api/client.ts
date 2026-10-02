@@ -994,6 +994,19 @@ export const TaskApi = {
     }),
 
   /**
+   * Accept a task (Technician action).
+   */
+  accept: (taskId: string): Promise<BackendTask> =>
+    apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/accept`, {
+      method: "POST",
+    }),
+
+  acceptTask: (taskId: string): Promise<BackendTask> =>
+    apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/accept`, {
+      method: "POST",
+    }),
+
+  /**
    * Start a task (Technician action).
    */
   start: (taskId: string, startedBy: string): Promise<BackendTask> =>
@@ -1017,6 +1030,18 @@ export const TaskApi = {
 // ---------------------------------------------------------------------------
 
 export const EvidenceApi = {
+  upload: (payload: {
+    task_id: string;
+    incident_id: string;
+    evidence_type: string;
+    file_name: string;
+    content_base64: string;
+  }): Promise<BackendEvidence> =>
+    apiFetch<BackendEvidence>(`/api/v1/tasks/${payload.task_id}/evidence`, {
+      method: "POST",
+      body: payload,
+    }),
+
   /**
    * Submit evidence for a task.
    */
@@ -1499,11 +1524,14 @@ export const AuthApi = {
 
 export const NotificationsApi = {
   list: (): Promise<NotificationItem[]> => apiFetch<NotificationItem[]>("/api/v1/notifications"),
+  listNotifications: (): Promise<NotificationItem[]> => apiFetch<NotificationItem[]>("/api/v1/notifications"),
   markRead: (id: string): Promise<{ status: string }> =>
     apiFetch<{ status: string }>(`/api/v1/notifications/${id}/read`, { method: "POST" }),
   markAllRead: (): Promise<{ status: string }> =>
     apiFetch<{ status: string }>("/api/v1/notifications/read-all", { method: "POST" }),
 };
+
+export const NotificationApi = NotificationsApi;
 
 export const OperationalEventsApi = {
   getTimeline: (entityId: string): Promise<OperationalEventItem[]> =>

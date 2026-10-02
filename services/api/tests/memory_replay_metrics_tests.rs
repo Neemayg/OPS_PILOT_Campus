@@ -9,22 +9,9 @@ use tower::ServiceExt;
 
 async fn setup_app() -> (axum::Router, opspilot_api::db::DbPool) {
     let pool = init_db("sqlite::memory:").await.unwrap();
-    let config = Arc::new(Config {
-        database_url: "sqlite::memory:".to_string(),
-        host: "127.0.0.1".to_string(),
-        port: 8080,
-        gemini_api_key: "test_key".to_string(),
-        gemini_model: "gemini-2.5-flash".to_string(),
-        gemini_project_ids: vec!["opspilot-test".to_string()],
-        laya_service_url: "http://localhost:8001".to_string(),
-        knowledge_base_dir: "/tmp/opspilot_test_uploads".to_string(),
-        auth_mode: "demo".to_string(),
-        oidc_issuer: "https://auth.opspilot.internal/realms/opspilot".to_string(),
-        oidc_audience: "opspilot-api".to_string(),
-        oidc_secret: "test_secret".to_string(),
-        whatsapp_verify_token: "test_verify_token".to_string(),
-        whatsapp_app_secret: "test_app_secret".to_string(),
-    });
+    let mut cfg = Config::from_env();
+    cfg.database_url = "sqlite::memory:".to_string();
+    let config = Arc::new(cfg);
 
     let router = create_router(pool.clone(), config);
     (router, pool)

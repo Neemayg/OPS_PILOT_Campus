@@ -16,12 +16,21 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
         .allow_methods(Any)
         .allow_headers(Any);
 
-    let state = (pool, config.clone());
+    let state = (pool.clone(), config.clone());
 
     Router::new()
         .route("/health", get(handlers::health::health_check))
         .route("/api/v1/health", get(handlers::health::health_check))
+        .route("/api/v1/health/live", get(handlers::health::liveness_check))
+        .route("/api/v1/health/ready", get(handlers::health::readiness_check))
         .route("/api/v1/readiness", get(handlers::health::readiness_check))
+        .route("/api/v1/hierarchy/locations", get(handlers::admin::list_campus_locations))
+        .route("/api/v1/admin/integrations", get(handlers::admin::get_integration_control_center))
+        .route("/api/v1/admin/audit", get(handlers::admin::get_audit_log_viewer))
+        .route("/api/v1/admin/reports", get(handlers::admin::get_operational_reports))
+        .route("/api/v1/admin/onboarding-status", get(handlers::admin::get_college_onboarding_status))
+        .route("/api/v1/users/provision", post(handlers::admin::provision_user))
+        .route("/api/v1/users/:id/status", post(handlers::admin::update_user_status))
         .route("/api/v1/organizations", get(handlers::organization::list_organizations))
         .route(
             "/api/v1/ingest/webhook",
@@ -82,6 +91,7 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             "/api/v1/tasks/:id/assign",
             post(handlers::task::assign_task),
         )
+        .route("/api/v1/tasks/:id/accept", post(handlers::task::accept_task))
         .route("/api/v1/tasks/:id/start", post(handlers::task::start_task))
         .route(
             "/api/v1/tasks/:id/complete",
@@ -559,6 +569,7 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             get(handlers::operational_events::get_equipment_integration),
         )
         .layer(Extension(config))
+        .layer(Extension(pool))
 
 
 

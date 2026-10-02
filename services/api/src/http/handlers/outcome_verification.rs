@@ -70,16 +70,20 @@ pub struct DecisionInput {
     pub user_id: Option<String>,
 }
 
+use crate::auth::AuthenticatedActor;
+
 /// POST /api/v1/outcome/:id/approve
 /// POST /api/v1/outcome/:id/close
 pub async fn close_incident(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    actor: AuthenticatedActor,
     Path(id): Path<String>,
     Json(input): Json<DecisionInput>,
 ) -> Result<Json<ClosureDecision>, (StatusCode, String)> {
+    actor.require_roles(&["SUPERVISOR", "ADMIN"])?;
     let service = OutcomeVerificationService::new(Arc::new(pool));
     let rationale = input.rationale.unwrap_or_else(|| "Approved closure after verification PASSED.".to_string());
-    let user = input.user_id.unwrap_or_else(|| "supervisor-ravi".to_string());
+    let user = input.user_id.unwrap_or_else(|| actor.user_id.clone());
     match service.close_incident(&id, &rationale, &user).await {
         Ok(res) => Ok(Json(res)),
         Err(e) => {
@@ -92,12 +96,14 @@ pub async fn close_incident(
 /// POST /api/v1/outcome/:id/reject
 pub async fn reject_closure(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    actor: AuthenticatedActor,
     Path(id): Path<String>,
     Json(input): Json<DecisionInput>,
 ) -> Result<Json<ClosureDecision>, (StatusCode, String)> {
+    actor.require_roles(&["SUPERVISOR", "ADMIN"])?;
     let service = OutcomeVerificationService::new(Arc::new(pool));
     let rationale = input.rationale.unwrap_or_else(|| "Rejected closure; additional evidence required.".to_string());
-    let user = input.user_id.unwrap_or_else(|| "supervisor-ravi".to_string());
+    let user = input.user_id.unwrap_or_else(|| actor.user_id.clone());
     match service.request_rework(&id, &rationale, &user).await {
         Ok(res) => Ok(Json(res)),
         Err(e) => {
@@ -110,12 +116,14 @@ pub async fn reject_closure(
 /// POST /api/v1/outcome/:id/rework
 pub async fn request_rework(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    actor: AuthenticatedActor,
     Path(id): Path<String>,
     Json(input): Json<DecisionInput>,
 ) -> Result<Json<ClosureDecision>, (StatusCode, String)> {
+    actor.require_roles(&["SUPERVISOR", "ADMIN"])?;
     let service = OutcomeVerificationService::new(Arc::new(pool));
     let reason = input.rationale.unwrap_or_else(|| "Rework requested due to incomplete field drain flush.".to_string());
-    let user = input.user_id.unwrap_or_else(|| "supervisor-ravi".to_string());
+    let user = input.user_id.unwrap_or_else(|| actor.user_id.clone());
     match service.request_rework(&id, &reason, &user).await {
         Ok(res) => Ok(Json(res)),
         Err(e) => {
@@ -128,12 +136,14 @@ pub async fn request_rework(
 /// POST /api/v1/outcome/:id/reopen
 pub async fn reopen_incident(
     State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    actor: AuthenticatedActor,
     Path(id): Path<String>,
     Json(input): Json<DecisionInput>,
 ) -> Result<Json<ClosureDecision>, (StatusCode, String)> {
+    actor.require_roles(&["SUPERVISOR", "ADMIN"])?;
     let service = OutcomeVerificationService::new(Arc::new(pool));
     let reason = input.rationale.unwrap_or_else(|| "Reopened due to recurring moisture reading.".to_string());
-    let user = input.user_id.unwrap_or_else(|| "supervisor-ravi".to_string());
+    let user = input.user_id.unwrap_or_else(|| actor.user_id.clone());
     match service.reopen_incident(&id, &reason, &user).await {
         Ok(res) => Ok(Json(res)),
         Err(e) => {

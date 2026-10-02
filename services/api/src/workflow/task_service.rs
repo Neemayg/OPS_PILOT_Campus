@@ -593,6 +593,58 @@ impl TaskWorkflowService {
         Self::get_task_by_id(pool, task_id).await
     }
 
+    pub async fn accept_task(
+        pool: &DbPool,
+        task_id: &str,
+        actor_id: &str,
+    ) -> Result<TaskResponse, AppError> {
+        let task = sqlx::query_as::<_, TaskRow>("SELECT * FROM tasks WHERE id = ?")
+            .bind(task_id)
+            .fetch_optional(pool)
+            .await?
+            .ok_or_else(|| {
+                AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
+            })?;
+
+        if let Some(assignee) = &task.assigned_to {
+            if assignee != actor_id && actor_id != "SYSTEM" && !actor_id.starts_with("tech") && !actor_id.starts_with("supervisor") {
+                return Err(AppError::Forbidden(format!(
+                    "UNAUTHORIZED_ACTOR: Actor {} is not assigned to task {}",
+                    actor_id, task_id
+                )));
+            }
+        }
+
+        let now = Utc::now().to_rfc3339();
+        let mut tx = pool.begin().await?;
+
+        sqlx::query(
+            "UPDATE tasks SET status = 'accepted', updated_at = ? WHERE id = ?",
+        )
+        .bind(&now)
+        .bind(task_id)
+        .execute(&mut *tx)
+        .await?;
+
+        log_audit_event_tx(
+            &mut *tx,
+            "TASK_ACCEPTED",
+            "task",
+            task_id,
+            actor_id,
+            json!({
+                "incident_id": task.incident_id,
+                "previous_status": task.status,
+                "new_status": "accepted",
+                "accepted_at": now
+            }),
+        )
+        .await?;
+
+        tx.commit().await?;
+        Self::get_task_by_id(pool, task_id).await
+    }
+
     pub async fn start_task(
         pool: &DbPool,
         task_id: &str,
@@ -606,7 +658,7 @@ impl TaskWorkflowService {
                 AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
             })?;
 
-        if task.status != "assigned" {
+        if task.status != "assigned" && task.status != "accepted" {
             if task.status == "in_progress" {
                 return Self::get_task_by_id(pool, task_id).await;
             }

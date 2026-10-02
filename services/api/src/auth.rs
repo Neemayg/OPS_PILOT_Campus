@@ -171,6 +171,24 @@ pub fn verify_oidc_jwt(
     })
 }
 
+impl AuthenticatedActor {
+    pub fn require_roles(&self, allowed: &[&str]) -> Result<(), (StatusCode, String)> {
+        let role_upper = self.role.to_uppercase();
+        for r in allowed {
+            if r.to_uppercase() == role_upper || role_upper == "ADMIN" {
+                return Ok(());
+            }
+        }
+        Err((
+            StatusCode::FORBIDDEN,
+            format!(
+                "FORBIDDEN: Role '{}' is not authorized to perform this operation. Required role in {:?}",
+                self.role, allowed
+            ),
+        ))
+    }
+}
+
 #[async_trait]
 impl<S> FromRequestParts<S> for AuthenticatedActor
 where
@@ -185,6 +203,12 @@ where
             .map(|ext| ext.0.clone())
             .or_else(|| parts.extensions.get::<Arc<Config>>().cloned())
             .unwrap_or_else(|| Arc::new(Config::from_env()));
+
+        let pool = parts
+            .extensions
+            .get::<axum::Extension<crate::db::DbPool>>()
+            .map(|ext| ext.0.clone())
+            .or_else(|| parts.extensions.get::<crate::db::DbPool>().cloned());
 
         let auth_header = parts
             .headers
@@ -205,10 +229,36 @@ where
             );
         }
 
-        // Demo / Development path
+        // Demo / Development path with DB Session Lookup
         if let Some(token) = auth_header.and_then(|auth| auth.strip_prefix("Bearer ")) {
             if let Ok(actor) = verify_oidc_jwt(token, &config.oidc_issuer, &config.oidc_audience, &config.oidc_secret) {
                 return Ok(actor);
+            }
+
+            if token.starts_with("sess-") {
+                if let Some(p) = &pool {
+                    let service = crate::workflow::rbac_service::RbacService::new(Arc::new(p.clone()));
+                    if let Ok(u) = service.get_current_user(token).await {
+                        if !u.is_active {
+                            return Err((StatusCode::FORBIDDEN, "User account is disabled".to_string()));
+                        }
+                        return Ok(AuthenticatedActor {
+                            user_id: u.id.clone(),
+                            name: u.name,
+                            role: u.role,
+                            team: u.team.unwrap_or_else(|| "General".to_string()),
+                            organization_id: u.tenant_id,
+                            scope: u.department,
+                            permissions: vec![
+                                "incident:read".to_string(),
+                                "incident:create".to_string(),
+                                "task:read".to_string(),
+                                "task:write".to_string(),
+                                "evidence:upload".to_string(),
+                            ],
+                        });
+                    }
+                }
             }
         }
 
@@ -216,7 +266,7 @@ where
             .headers
             .get("x-organization-id")
             .and_then(|h| h.to_str().ok())
-            .unwrap_or("org-demo")
+            .unwrap_or("default_org")
             .to_string();
 
         let actor_id = parts
@@ -226,22 +276,23 @@ where
             .unwrap_or_else(|| {
                 auth_header
                     .and_then(|auth| auth.strip_prefix("Bearer "))
-                    .unwrap_or("usr-demo-01")
+                    .unwrap_or("supervisor-ravi")
             })
             .to_string();
 
         let role = parts
             .headers
             .get("x-actor-role")
+            .or_else(|| parts.headers.get("x-actor-authority"))
             .and_then(|h| h.to_str().ok())
-            .unwrap_or("Supervisor")
+            .unwrap_or("SUPERVISOR")
             .to_string();
 
         let team = parts
             .headers
             .get("x-actor-team")
             .and_then(|h| h.to_str().ok())
-            .unwrap_or("HVAC Maintenance")
+            .unwrap_or("HVAC Operations")
             .to_string();
 
         Ok(AuthenticatedActor {
@@ -250,7 +301,7 @@ where
             role,
             team,
             organization_id: org_id,
-            scope: "Block B".to_string(),
+            scope: "Academic Complex".to_string(),
             permissions: vec![
                 "incident:read".to_string(),
                 "incident:create".to_string(),

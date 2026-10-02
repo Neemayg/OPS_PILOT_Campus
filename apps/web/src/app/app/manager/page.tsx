@@ -6,8 +6,17 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { AlertCircle, CheckCircle2, Clock, Users, ShieldAlert, ChevronRight, UserCheck, Bot } from "lucide-react"
 import { IncidentApi, TaskApi, BackendIncident, BackendTask } from "@/domain/api/client"
+import { RoleGuard } from "@/components/layout/RoleGuard"
 
 export default function ManagerTriageDashboard() {
+  return (
+    <RoleGuard allowedRoles={["TRIAGE_MANAGER", "MANAGER", "DEPARTMENT_MANAGER", "ADMIN"]}>
+      <ManagerTriageDashboardContent />
+    </RoleGuard>
+  )
+}
+
+function ManagerTriageDashboardContent() {
   const [incidents, setIncidents] = useState<BackendIncident[]>([])
   const [tasks, setTasks] = useState<BackendTask[]>([])
   const [selectedIncident, setSelectedIncident] = useState<BackendIncident | null>(null)
