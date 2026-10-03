@@ -539,6 +539,10 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             post(handlers::auth::register),
         )
         .route(
+            "/api/v1/auth/role-verify",
+            post(handlers::auth::verify_role_pin),
+        )
+        .route(
             "/api/v1/auth/logout",
             post(handlers::auth::logout),
         )

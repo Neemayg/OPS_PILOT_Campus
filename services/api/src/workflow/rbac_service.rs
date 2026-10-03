@@ -257,4 +257,95 @@ impl RbacService {
             expires_at,
         })
     }
+
+    /// 5. Verify Secure Role PIN & Authorize Operational Session
+    pub async fn verify_role_pin(&self, req: RolePinVerifyRequest) -> Result<LoginResponse, String> {
+        let now = Utc::now();
+        let expires_at = (now + chrono::Duration::hours(24)).to_rfc3339();
+        let session_token = format!("sess-{}", Uuid::new_v4().simple());
+
+        let role = UserRole::from_str(&req.role).to_string();
+
+        // Server-side 4-digit PIN validation (REPORTER=1847, TECHNICIAN=2639, TRIAGE_MANAGER=4512, SUPERVISOR=7385, ADMIN=9064)
+        let expected_pin = match role.as_str() {
+            "ADMIN" => "9064",
+            "SUPERVISOR" => "7385",
+            "TRIAGE_MANAGER" => "4512",
+            "TECHNICIAN" => "2639",
+            _ => "1847", // REPORTER
+        };
+
+        if req.pin.trim() != expected_pin {
+            return Err("Incorrect PIN for selected operational role. Please try again.".to_string());
+        }
+
+        let email_clean = req.email.trim().to_lowercase();
+        let uid = req.firebase_uid.clone().unwrap_or_else(|| {
+            if email_clean.contains('@') {
+                email_clean.split('@').next().unwrap_or("user").to_string()
+            } else {
+                format!("uid-{}", Uuid::new_v4().simple())
+            }
+        });
+
+        let display_name = req.display_name.unwrap_or_else(|| {
+            if !email_clean.is_empty() {
+                email_clean.split('@').next().unwrap_or("OpsPilot User").to_string()
+            } else {
+                "Authenticated User".to_string()
+            }
+        });
+
+        let dept = match role.as_str() {
+            "ADMIN" => "IT Infrastructure",
+            "SUPERVISOR" => "HVAC Operations",
+            "TECHNICIAN" => "HVAC Maintenance",
+            "TRIAGE_MANAGER" => "Facility Management",
+            _ => "Academic Department",
+        };
+
+        let user = AuthUser {
+            id: uid.clone(),
+            name: display_name,
+            email: email_clean,
+            role: role.clone(),
+            department: dept.to_string(),
+            team: None,
+            tenant_id: "default_org".to_string(),
+            is_active: true,
+            created_at: now.to_rfc3339(),
+        };
+
+        // Insert or update user in SQLite users table
+        let _ = sqlx::query(
+            "INSERT OR REPLACE INTO users (id, name, role, team, scope, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)"
+        )
+        .bind(&user.id)
+        .bind(&user.name)
+        .bind(&user.role)
+        .bind(&user.team)
+        .bind(&user.department)
+        .bind(&user.created_at)
+        .execute(&*self.pool)
+        .await;
+
+        // Save Session
+        sqlx::query(
+            "INSERT INTO user_sessions (token, user_id, role, tenant_id, expires_at) VALUES (?, ?, ?, ?, ?)"
+        )
+        .bind(&session_token)
+        .bind(&user.id)
+        .bind(&user.role)
+        .bind(&user.tenant_id)
+        .bind(&expires_at)
+        .execute(&*self.pool)
+        .await
+        .map_err(|e| format!("DB error saving authorized role session: {}", e))?;
+
+        Ok(LoginResponse {
+            session_token,
+            user,
+            expires_at,
+        })
+    }
 }

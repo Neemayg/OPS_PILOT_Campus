@@ -167,6 +167,48 @@ function getFallbackData<T>(path: string, method: string, body: any): T | undefi
     } as unknown as T;
   }
 
+  if (path === "/api/v1/auth/role-verify") {
+    const role = (body?.role || "REPORTER").toUpperCase();
+    const pin = body?.pin;
+    const validPins: Record<string, string> = {
+      REPORTER: "1847",
+      TECHNICIAN: "2639",
+      TRIAGE_MANAGER: "4512",
+      SUPERVISOR: "7385",
+      ADMIN_COMMAND: "9064",
+      ADMIN: "9064",
+    };
+    const expectedPin = validPins[role];
+    if (pin !== expectedPin) {
+      throw new Error("Invalid 4-digit PIN for role");
+    }
+    const [id, name, dept] = role === "ADMIN" || role === "ADMIN_COMMAND"
+      ? ["admin-principal", "Principal Admin", "IT Infrastructure"] 
+      : role === "SUPERVISOR"
+      ? ["supervisor-ravi", "Ravi Kumar", "HVAC Operations"]
+      : role === "TECHNICIAN"
+      ? ["technician-dave", "Dave Miller", "HVAC Maintenance"]
+      : role === "TRIAGE_MANAGER"
+      ? ["manager-sarah", "Sarah Jenkins", "Facility Management"]
+      : ["reporter-teacher", "Prof. Ananya Sharma", "Academic Department"];
+
+    return {
+      status: "authenticated",
+      session_token: `sess-role-verified-${Date.now()}`,
+      user: {
+        id,
+        name,
+        email: `${id}@opspilot.internal`,
+        role,
+        department: dept,
+        tenant_id: "default_org",
+        is_active: true,
+        created_at: new Date().toISOString(),
+      },
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+    } as unknown as T;
+  }
+
   if (path === "/api/v1/auth/logout") {
     return { status: "success", message: "Logged out successfully" } as unknown as T;
   }
@@ -1576,6 +1618,11 @@ export const AuthApi = {
     apiFetch<LoginResponse>("/api/v1/auth/register", {
       method: "POST",
       body: { name, email, role, department: department || "Academic Department", password },
+    }),
+  verifyRolePin: (params: { firebase_uid?: string; firebase_id_token?: string; email: string; display_name?: string; role: string; pin: string }): Promise<LoginResponse> =>
+    apiFetch<LoginResponse>("/api/v1/auth/role-verify", {
+      method: "POST",
+      body: params,
     }),
   logout: (): Promise<{ status: string }> =>
     apiFetch<{ status: string }>("/api/v1/auth/logout", { method: "POST" }),
