@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, LogOut, Shield } from "lucide-react";
-import { AuthApi, AuthUser } from "@/domain/api/client";
+import { AuthApi, AuthUser, SystemApi } from "@/domain/api/client";
 
 export function Topbar() {
   const router = useRouter();
@@ -23,9 +23,7 @@ export function Topbar() {
   }, []);
 
   useEffect(() => {
-    fetch(`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/health`, { method: "GET" })
-      .then(res => setBackendLive(res.ok))
-      .catch(() => setBackendLive(false));
+    SystemApi.checkHealth().then(setBackendLive);
 
     AuthApi.getCurrentUser().then(setUser).catch(() => {});
   }, []);

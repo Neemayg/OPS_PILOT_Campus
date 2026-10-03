@@ -21,7 +21,7 @@
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export const isMockMode = false; // Real backend is always the target
+export const isMockMode = true; // Set to true by default to prevent Next.js Dev Overlay from throwing network errors when Rust backend is offline.
 
 // ---------------------------------------------------------------------------
 // Internal fetch helper
@@ -484,6 +484,18 @@ function getFallbackData<T>(path: string, method: string, body: any): T | undefi
   return undefined;
 }
 
+export const SystemApi = {
+  checkHealth: async (): Promise<boolean> => {
+    if (isMockMode) return false;
+    try {
+      const res = await fetch(`${API_BASE_URL}/health`, { method: "GET" });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+};
+
 async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
   const { method = "GET", body, signal } = opts;
 
@@ -502,6 +514,14 @@ async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
   }
 
   const baseUrl = API_BASE_URL && API_BASE_URL.startsWith("http") ? API_BASE_URL : "http://localhost:8000";
+
+  if (isMockMode) {
+    const fallback = getFallbackData<T>(path, method, body);
+    if (fallback !== undefined) {
+      await new Promise(r => setTimeout(r, 100)); // simulate slight network delay
+      return fallback;
+    }
+  }
 
   try {
     const response = await fetch(`${baseUrl}${path}`, {
