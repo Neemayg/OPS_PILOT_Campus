@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
@@ -16,7 +16,6 @@ const ROLES = [
     label: "Reporter", 
     desc: "Report an issue, upload details & track real-time resolution status.", 
     icon: User, 
-    color: "bg-emerald-500/10 text-emerald-700 border-emerald-200", 
     defaultUser: "ananya.sharma", 
     defaultPass: "1", 
     redirect: "/app/reporter" 
@@ -26,7 +25,6 @@ const ROLES = [
     label: "Technician", 
     desc: "View assigned tasks, execute SOPs, and submit physical evidence.", 
     icon: Wrench, 
-    color: "bg-teal-500/10 text-teal-700 border-teal-200", 
     defaultUser: "dave.miller", 
     defaultPass: "2", 
     redirect: "/app/technician" 
@@ -36,7 +34,6 @@ const ROLES = [
     label: "Triage Manager", 
     desc: "Review incoming reports, confirm priority, and dispatch field teams.", 
     icon: UserCheck, 
-    color: "bg-amber-500/10 text-amber-700 border-amber-200", 
     defaultUser: "sarah.jenkins", 
     defaultPass: "3", 
     redirect: "/app/manager" 
@@ -46,7 +43,6 @@ const ROLES = [
     label: "Supervisor", 
     desc: "Inspect evidence integrity, evaluate verification, and close outcomes.", 
     icon: CheckCircle2, 
-    color: "bg-purple-500/10 text-purple-700 border-purple-200", 
     defaultUser: "ravi.kumar", 
     defaultPass: "5", 
     redirect: "/app/supervisor" 
@@ -56,7 +52,6 @@ const ROLES = [
     label: "Admin Command", 
     desc: "Manage users, organization hierarchy, policies, and integrations.", 
     icon: ShieldAlert, 
-    color: "bg-rose-500/10 text-rose-700 border-rose-200", 
     defaultUser: "admin.principal", 
     defaultPass: "4", 
     redirect: "/app/admin" 

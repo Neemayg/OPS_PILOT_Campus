@@ -52,7 +52,7 @@ export function FinalCTA() {
         </p>
 
         <div className="cta-anim flex flex-col sm:flex-row justify-center gap-4">
-          <Link href="/app" className="inline-flex items-center justify-center px-8 py-3.5 border border-transparent text-sm font-medium rounded-full text-[var(--color-brand-green-dark)] bg-white hover:bg-gray-100 transition-colors">
+          <Link href="/login" className="inline-flex items-center justify-center px-8 py-3.5 border border-transparent text-sm font-medium rounded-full text-[var(--color-brand-green-dark)] bg-white hover:bg-gray-100 transition-colors">
             See OpsPilot in Action
           </Link>
           <Link href="#platform" className="inline-flex items-center justify-center px-8 py-3.5 border border-white/20 text-sm font-medium rounded-full text-white bg-transparent hover:bg-white/10 transition-colors backdrop-blur-sm">

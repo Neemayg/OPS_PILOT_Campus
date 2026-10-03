@@ -193,4 +193,69 @@ impl RbacService {
             .map_err(|e| format!("DB error deleting session: {}", e))?;
         Ok(())
     }
+
+    /// 4. Register New User
+    pub async fn register(&self, req: CreateUserRequest) -> Result<LoginResponse, String> {
+        let now = Utc::now();
+        let expires_at = (now + chrono::Duration::hours(24)).to_rfc3339();
+        let session_token = format!("sess-{}", Uuid::new_v4().simple());
+
+        let role = UserRole::from_str(&req.role).to_string();
+        let email_clean = req.email.trim().to_lowercase();
+        let user_id = if email_clean.contains('@') {
+            email_clean.split('@').next().unwrap_or("user").to_string()
+        } else {
+            format!("user-{}", Uuid::new_v4().simple())
+        };
+
+        let dept = if req.department.trim().is_empty() {
+            "Academic Department".to_string()
+        } else {
+            req.department
+        };
+
+        let user = AuthUser {
+            id: user_id.clone(),
+            name: req.name.clone(),
+            email: email_clean.clone(),
+            role: role.clone(),
+            department: dept.clone(),
+            team: req.team.clone(),
+            tenant_id: req.tenant_id.unwrap_or_else(|| "default_org".to_string()),
+            is_active: true,
+            created_at: now.to_rfc3339(),
+        };
+
+        // Insert or replace user in SQLite
+        let _ = sqlx::query(
+            "INSERT OR REPLACE INTO users (id, name, role, team, scope, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)"
+        )
+        .bind(&user.id)
+        .bind(&user.name)
+        .bind(&user.role)
+        .bind(&user.team)
+        .bind(&user.department)
+        .bind(&user.created_at)
+        .execute(&*self.pool)
+        .await;
+
+        // Save Session
+        sqlx::query(
+            "INSERT INTO user_sessions (token, user_id, role, tenant_id, expires_at) VALUES (?, ?, ?, ?, ?)"
+        )
+        .bind(&session_token)
+        .bind(&user.id)
+        .bind(&user.role)
+        .bind(&user.tenant_id)
+        .bind(&expires_at)
+        .execute(&*self.pool)
+        .await
+        .map_err(|e| format!("DB error saving registered user session: {}", e))?;
+
+        Ok(LoginResponse {
+            session_token,
+            user,
+            expires_at,
+        })
+    }
 }
