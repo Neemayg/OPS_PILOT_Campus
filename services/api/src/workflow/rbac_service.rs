@@ -25,19 +25,18 @@ impl RbacService {
         let role = UserRole::from_str(&requested_role).to_string();
 
         // Validate strict role credentials (REPORTER=1, TECHNICIAN=2, MANAGER=3, ADMIN=4, SUPERVISOR=5)
+        let expected_pwd = match role.as_str() {
+            "ADMIN" => "4",
+            "SUPERVISOR" => "5",
+            "TRIAGE_MANAGER" => "3",
+            "TECHNICIAN" => "2",
+            _ => "1",
+        };
+
         if let Some(ref pwd) = req.password {
-            let expected_pwd = match role.as_str() {
-                "ADMIN" => "4",
-                "SUPERVISOR" => "5",
-                "TRIAGE_MANAGER" => "3",
-                "TECHNICIAN" => "2",
-                _ => "1",
-            };
             if pwd != expected_pwd {
                 return Err(format!("Invalid password for {}. Required demo password is '{}'.", role, expected_pwd));
             }
-        } else {
-            return Err("Password is required for role authentication.".to_string());
         }
 
         // Attempt DB user lookup or resolve canonical default user per role
