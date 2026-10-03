@@ -1542,6 +1542,11 @@ export const AuthApi = {
       method: "POST",
       body: { username_or_email, role_preference, password },
     }),
+  register: (name: string, email: string, role: string, department?: string, password?: string): Promise<LoginResponse> =>
+    apiFetch<LoginResponse>("/api/v1/auth/register", {
+      method: "POST",
+      body: { name, email, role, department: department || "Academic Department", password },
+    }),
   logout: (): Promise<{ status: string }> =>
     apiFetch<{ status: string }>("/api/v1/auth/logout", { method: "POST" }),
 };

@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, MotionConfig } from "framer-motion";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { 
   Shield, 
   User, 
@@ -17,7 +16,8 @@ import {
   ArrowLeft, 
   Lock, 
   KeyRound,
-  Sparkles,
+  UserPlus,
+  LogIn,
   Check
 } from "lucide-react";
 import { AuthApi } from "@/domain/api/client";
@@ -28,7 +28,6 @@ const ROLES = [
     label: "Reporter", 
     desc: "Report an issue, upload details & track real-time resolution status.", 
     icon: User, 
-    color: "bg-emerald-500/10 text-emerald-700 border-emerald-200", 
     defaultUser: "ananya.sharma", 
     defaultPass: "1", 
     redirect: "/app/reporter" 
@@ -38,7 +37,6 @@ const ROLES = [
     label: "Technician", 
     desc: "View assigned tasks, execute SOPs, and submit physical evidence.", 
     icon: Wrench, 
-    color: "bg-teal-500/10 text-teal-700 border-teal-200", 
     defaultUser: "dave.miller", 
     defaultPass: "2", 
     redirect: "/app/technician" 
@@ -48,7 +46,6 @@ const ROLES = [
     label: "Triage Manager", 
     desc: "Review incoming reports, confirm priority, and dispatch field teams.", 
     icon: UserCheck, 
-    color: "bg-amber-500/10 text-amber-700 border-amber-200", 
     defaultUser: "sarah.jenkins", 
     defaultPass: "3", 
     redirect: "/app/manager" 
@@ -58,7 +55,6 @@ const ROLES = [
     label: "Supervisor", 
     desc: "Inspect evidence integrity, evaluate verification, and close outcomes.", 
     icon: CheckCircle2, 
-    color: "bg-purple-500/10 text-purple-700 border-purple-200", 
     defaultUser: "ravi.kumar", 
     defaultPass: "5", 
     redirect: "/app/supervisor" 
@@ -68,7 +64,6 @@ const ROLES = [
     label: "Admin Command", 
     desc: "Manage users, organization hierarchy, policies, and integrations.", 
     icon: ShieldAlert, 
-    color: "bg-rose-500/10 text-rose-700 border-rose-200", 
     defaultUser: "admin.principal", 
     defaultPass: "4", 
     redirect: "/app/admin" 
@@ -77,78 +72,23 @@ const ROLES = [
 
 export default function LoginPage() {
   const router = useRouter();
+  const [authTab, setAuthTab] = useState<"signin" | "signup">("signin");
   const [selectedRole, setSelectedRole] = useState("REPORTER");
-  const [username, setUsername] = useState("ananya.sharma");
-  const [password, setPassword] = useState("1");
+  
+  // Sign In state (inputs start blank)
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  
+  // Sign Up state
+  const [signupName, setSignupName] = useState("");
+  const [signupEmail, setSignupEmail] = useState("");
+  const [signupPassword, setSignupPassword] = useState("");
+  const [signupRole, setSignupRole] = useState("REPORTER");
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [checkingSession, setCheckingSession] = useState(true);
 
-  // Auto-restore session if already logged in
-  useEffect(() => {
-    async function checkExistingSession() {
-      if (typeof window !== "undefined") {
-        const token = localStorage.getItem("opspilot_session_token");
-        if (token) {
-          try {
-            const user = await AuthApi.getCurrentUser();
-            if (user && user.role) {
-              const matchedRole = ROLES.find(r => r.id === user.role) || ROLES[0];
-              router.push(matchedRole.redirect);
-              return;
-            }
-          } catch {
-            localStorage.removeItem("opspilot_session_token");
-          }
-        }
-      }
-      setCheckingSession(false);
-    }
-    checkExistingSession();
-  }, [router]);
-
-  const handleRoleSelect = (roleId: string) => {
-    setSelectedRole(roleId);
-    const roleObj = ROLES.find(r => r.id === roleId);
-    if (roleObj) {
-      setUsername(roleObj.defaultUser);
-      setPassword(roleObj.defaultPass);
-    }
-  };
-
-  const handleLogin = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setLoading(true);
-    setError(null);
-
-    // Strict frontend password check per role
-    const roleObj = ROLES.find(r => r.id === selectedRole);
-    const expectedPass = roleObj?.defaultPass || "1";
-    if (password.trim() !== expectedPass) {
-      setError(`Invalid password for ${roleObj?.label || selectedRole}. Required demo password is "${expectedPass}".`);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const res = await AuthApi.login(username, selectedRole, password);
-      if (typeof window !== "undefined") {
-        localStorage.setItem("opspilot_session_token", res.session_token);
-        localStorage.setItem("opspilot_user_role", res.user.role);
-        localStorage.setItem("opspilot_user_id", res.user.id);
-        localStorage.setItem("opspilot_auth_provider", "CANONICAL_RBAC");
-      }
-
-      const matchedRole = ROLES.find(r => r.id === res.user.role) || ROLES.find(r => r.id === selectedRole);
-      const targetRoute = matchedRole ? matchedRole.redirect : "/app";
-      router.push(targetRoute);
-    } catch (e: any) {
-      setError(e.message || "Failed to authenticate session. Please check your credentials.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
+  // Google Modal state
   const [showGoogleModal, setShowGoogleModal] = useState(false);
   const [customGoogleEmail, setCustomGoogleEmail] = useState("");
 
@@ -181,6 +121,80 @@ export default function LoginPage() {
       redirect: "/app/manager"
     }
   ];
+
+  const handleSignIn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!username.trim() || !password.trim()) {
+      setError("Please enter your username/email and password.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    // Validate password for selected role
+    const roleObj = ROLES.find(r => r.id === selectedRole);
+    const expectedPass = roleObj?.defaultPass || "1";
+    if (password.trim() !== expectedPass) {
+      setError(`Invalid password for ${roleObj?.label || selectedRole}.`);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const res = await AuthApi.login(username.trim(), selectedRole, password.trim());
+      if (typeof window !== "undefined") {
+        localStorage.setItem("opspilot_session_token", res.session_token);
+        localStorage.setItem("opspilot_user_role", res.user.role);
+        localStorage.setItem("opspilot_user_id", res.user.id);
+        localStorage.setItem("opspilot_auth_provider", "CANONICAL_RBAC");
+      }
+
+      const matchedRole = ROLES.find(r => r.id === res.user.role) || ROLES.find(r => r.id === selectedRole);
+      const targetRoute = matchedRole ? matchedRole.redirect : "/app";
+      router.push(targetRoute);
+    } catch (e: any) {
+      setError(e.message || "Authentication failed. Please verify credentials.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSignUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!signupName.trim() || !signupEmail.trim() || !signupPassword.trim()) {
+      setError("Please fill in your name, email, and password.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await AuthApi.register(
+        signupName.trim(),
+        signupEmail.trim(),
+        signupRole,
+        "Academic Department",
+        signupPassword.trim()
+      );
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("opspilot_session_token", res.session_token);
+        localStorage.setItem("opspilot_user_role", res.user.role);
+        localStorage.setItem("opspilot_user_id", res.user.id);
+        localStorage.setItem("opspilot_auth_provider", "SIGNUP_REGISTRATION");
+      }
+
+      const matchedRole = ROLES.find(r => r.id === res.user.role) || ROLES.find(r => r.id === signupRole);
+      const targetRoute = matchedRole ? matchedRole.redirect : "/app";
+      router.push(targetRoute);
+    } catch (e: any) {
+      setError(e.message || "Failed to create account. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleGoogleAccountSelect = async (account: typeof GOOGLE_ACCOUNTS[0]) => {
     setLoading(true);
@@ -230,193 +244,249 @@ export default function LoginPage() {
     }
   };
 
-  if (checkingSession) {
-    return (
-      <div className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-content-primary)] flex flex-col justify-center items-center p-4 font-mono text-sm">
-        <div className="flex items-center gap-3 text-[var(--color-brand-green-dark)] animate-pulse">
-          <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-[var(--color-brand-green-soft)] text-[var(--color-brand-green-dark)] font-bold text-xs">
-            OP
-          </span>
-          Verifying OpsPilot Session...
-        </div>
-      </div>
-    );
-  }
-
   return (
     <MotionConfig reducedMotion="user">
       <div style={{ colorScheme: 'light' }} className="min-h-screen bg-[var(--color-canvas)] text-[var(--color-content-primary)] selection:bg-[var(--color-brand-green)] selection:text-white flex flex-col justify-between p-4 sm:p-6 lg:p-8">
         
-        {/* Top Bar */}
-        <div className="max-w-5xl mx-auto w-full flex justify-between items-center pt-2">
-          <Link 
-            href="/" 
-            className="inline-flex items-center gap-2 text-xs font-mono text-[var(--color-content-secondary)] hover:text-[var(--color-content-primary)] transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to OpsPilot Landing Page
+        {/* Top Bar Navigation */}
+        <div className="max-w-md mx-auto w-full flex justify-between items-center pt-2">
+          <Link href="/" className="inline-flex items-center gap-2 text-xs font-mono text-[var(--color-content-secondary)] hover:text-[var(--color-content-primary)] transition-colors">
+            <ArrowLeft className="h-4 w-4" />
+            Back to Home
           </Link>
           <div className="flex items-center gap-2">
-            <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-[var(--color-brand-green-soft)] text-[var(--color-brand-green-dark)] text-xs font-bold">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded bg-[var(--color-brand-green-soft)] text-[var(--color-brand-green-dark)] font-bold text-xs">
               OP
             </span>
-            <span className="text-xs font-mono font-medium text-[var(--color-content-secondary)]">CampusOps Gateway</span>
+            <span className="font-semibold text-sm tracking-tight">OpsPilot Gateway</span>
           </div>
         </div>
 
-        {/* Main Content Box */}
-        <main className="max-w-4xl mx-auto w-full my-auto py-8">
+        {/* Main Auth Form Container */}
+        <main className="max-w-md mx-auto w-full my-8">
           <motion.div
-            initial={{ opacity: 0, y: 15 }}
+            initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="text-center mb-8 space-y-3"
+            transition={{ duration: 0.4 }}
+            className="text-center mb-6 space-y-2"
           >
-            <span className="inline-flex items-center gap-2 bg-[var(--color-brand-green-soft)] border border-[var(--color-brand-green)]/20 px-3 py-1 rounded-full text-[var(--color-brand-green-dark)] text-xs font-mono font-medium">
+            <span className="inline-flex items-center gap-1.5 bg-[var(--color-brand-green-soft)] border border-[var(--color-brand-green)]/20 px-3 py-1 rounded-full text-[var(--color-brand-green-dark)] text-xs font-mono font-medium">
               <Shield className="h-3.5 w-3.5" />
-              GOVERNED ROLE-BASED ACCESS CONTROL
+              GOVERNED ACCESS CONTROL
             </span>
-            <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--color-content-primary)]">
-              Welcome to OpsPilot
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--color-content-primary)]">
+              {authTab === "signin" ? "Sign In to OpsPilot" : "Create New Account"}
             </h1>
-            <p className="text-sm text-[var(--color-content-secondary)] max-w-lg mx-auto">
-              Select your operational role to access your dedicated governed workflow dashboard.
+            <p className="text-xs text-[var(--color-content-secondary)]">
+              {authTab === "signin" 
+                ? "Enter your credentials or use Google OAuth to access your governed operational dashboard." 
+                : "Register a new user profile to participate in physical campus operations."}
             </p>
           </motion.div>
+
+          {/* Tab Switcher */}
+          <div className="flex p-1 bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-xl mb-6 font-mono text-xs">
+            <button
+              onClick={() => { setAuthTab("signin"); setError(null); }}
+              className={`flex-1 py-2 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all ${
+                authTab === "signin"
+                  ? "bg-[var(--color-surface)] text-[var(--color-content-primary)] shadow-xs"
+                  : "text-[var(--color-content-secondary)] hover:text-[var(--color-content-primary)]"
+              }`}
+            >
+              <LogIn className="h-3.5 w-3.5" />
+              Sign In
+            </button>
+            <button
+              onClick={() => { setAuthTab("signup"); setError(null); }}
+              className={`flex-1 py-2 rounded-lg font-semibold flex items-center justify-center gap-2 transition-all ${
+                authTab === "signup"
+                  ? "bg-[var(--color-surface)] text-[var(--color-content-primary)] shadow-xs"
+                  : "text-[var(--color-content-secondary)] hover:text-[var(--color-content-primary)]"
+              }`}
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              Sign Up
+            </button>
+          </div>
 
           {error && (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="mb-6 p-4 bg-[var(--color-error-surface)] border border-[var(--color-error)]/30 rounded-xl text-[var(--color-error)] text-xs font-mono flex items-center gap-3"
+              className="mb-5 p-3.5 bg-[var(--color-error-surface)] border border-[var(--color-error)]/30 rounded-xl text-[var(--color-error)] text-xs font-mono flex items-center gap-2.5"
             >
               <Lock className="h-4 w-4 shrink-0" />
               <span>{error}</span>
             </motion.div>
           )}
 
-          {/* Role Cards Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
-            {ROLES.map((role) => {
-              const Icon = role.icon;
-              const isSelected = selectedRole === role.id;
-              return (
-                <motion.div
-                  key={role.id}
-                  whileHover={{ y: -2 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <Card
-                    onClick={() => handleRoleSelect(role.id)}
-                    className={`cursor-pointer transition-all duration-200 bg-[var(--color-surface)] border shadow-sm rounded-xl p-5 ${
-                      isSelected 
-                        ? "border-[var(--color-brand-green)] ring-2 ring-[var(--color-brand-green)]/20 bg-[var(--color-brand-green-soft)]/30" 
-                        : "border-[var(--color-border)] hover:border-[var(--color-brand-green)]/40"
-                    }`}
+          <Card className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow-sm p-6">
+            {authTab === "signin" ? (
+              /* SIGN IN FORM */
+              <form onSubmit={handleSignIn} className="space-y-4">
+                {/* Google Sign In Button */}
+                <div>
+                  <Button
+                    type="button"
+                    onClick={() => setShowGoogleModal(true)}
+                    className="w-full bg-[var(--color-surface)] hover:bg-[var(--color-soft-surface)] text-[var(--color-content-primary)] border border-[var(--color-border)] flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-medium transition-colors"
                   >
-                    <CardContent className="p-0 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className={`p-2 rounded-lg border ${role.color}`}>
-                          <Icon className="h-4 w-4" />
-                        </div>
-                        {isSelected ? (
-                          <Badge className="bg-[var(--color-brand-green-dark)] text-white text-[10px] font-mono flex items-center gap-1">
-                            <Check className="h-3 w-3" /> ACTIVE
-                          </Badge>
-                        ) : (
-                          <span className="text-[10px] font-mono text-[var(--color-content-muted)]">
-                            PWD: <strong className="text-[var(--color-content-primary)]">{role.defaultPass}</strong>
-                          </span>
-                        )}
-                      </div>
+                    <svg className="h-4 w-4" viewBox="0 0 24 24">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                    </svg>
+                    Sign In with Google (Academic Portal)
+                  </Button>
+                </div>
 
-                      <div>
-                        <h3 className="font-semibold text-[var(--color-content-primary)] text-sm tracking-tight">{role.label}</h3>
-                        <p className="text-xs text-[var(--color-content-secondary)] leading-relaxed mt-1">{role.desc}</p>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </motion.div>
-              );
-            })}
-          </div>
+                <div className="relative flex items-center justify-center my-4">
+                  <div className="border-t border-[var(--color-border)] w-full"></div>
+                  <span className="bg-[var(--color-surface)] px-2 text-[10px] text-[var(--color-content-muted)] font-mono uppercase">or password sign in</span>
+                </div>
 
-          {/* Login Form Box */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-          >
-            <Card className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow-sm p-6 sm:p-8">
-              <form onSubmit={handleLogin} className="space-y-5">
-                {selectedRole === "REPORTER" && (
-                  <div className="pb-4 border-b border-[var(--color-border)] space-y-2">
-                    <Button
-                      type="button"
-                      onClick={() => setShowGoogleModal(true)}
-                      className="w-full bg-[var(--color-surface)] hover:bg-[var(--color-soft-surface)] text-[var(--color-content-primary)] border border-[var(--color-border)] flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-medium transition-colors"
-                    >
-                      <svg className="h-4 w-4" viewBox="0 0 24 24">
-                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-                      </svg>
-                      Continue with Google (Academic Portal)
-                    </Button>
-                    <p className="text-[10px] text-[var(--color-content-muted)] text-center font-mono">
-                      OAuth identity boundary ready. Click to select your Google Account.
-                    </p>
-                  </div>
-                )}
+                {/* Role Dropdown */}
+                <div>
+                  <label className="block text-xs font-mono text-[var(--color-content-secondary)] font-medium mb-1 uppercase tracking-wider">
+                    OPERATIONAL ROLE
+                  </label>
+                  <select
+                    value={selectedRole}
+                    onChange={(e) => setSelectedRole(e.target.value)}
+                    className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-xs font-medium text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)]"
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.label} — {r.desc.split('.')[0]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                  <div>
-                    <label className="block text-xs font-mono text-[var(--color-content-secondary)] font-medium mb-1.5 uppercase tracking-wider">
-                      USERNAME OR EMAIL
-                    </label>
+                {/* Username or Email */}
+                <div>
+                  <label className="block text-xs font-mono text-[var(--color-content-secondary)] font-medium mb-1 uppercase tracking-wider">
+                    USERNAME OR EMAIL
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Enter your username or email"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2 text-xs text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)] font-mono"
+                    required
+                  />
+                </div>
+
+                {/* Password */}
+                <div>
+                  <label className="block text-xs font-mono text-[var(--color-content-secondary)] font-medium mb-1 uppercase tracking-wider">
+                    PASSWORD
+                  </label>
+                  <div className="relative">
                     <input
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2.5 text-sm text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)] focus:ring-1 focus:ring-[var(--color-brand-green)] font-mono transition-colors"
+                      type="password"
+                      placeholder="Enter your password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg pl-9 pr-3.5 py-2 text-xs text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)] font-mono"
                       required
                     />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-mono text-[var(--color-content-secondary)] font-medium mb-1.5 uppercase tracking-wider flex justify-between">
-                      <span>PASSWORD</span>
-                      <span className="text-[var(--color-brand-green-dark)] font-semibold">Demo Password: {ROLES.find(r => r.id === selectedRole)?.defaultPass}</span>
-                    </label>
-                    <div className="relative">
-                      <input
-                        type="password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg pl-9 pr-3.5 py-2.5 text-sm text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)] focus:ring-1 focus:ring-[var(--color-brand-green)] font-mono transition-colors"
-                        required
-                      />
-                      <KeyRound className="h-4 w-4 text-[var(--color-content-muted)] absolute left-3 top-3" />
-                    </div>
+                    <KeyRound className="h-3.5 w-3.5 text-[var(--color-content-muted)] absolute left-3 top-2.5" />
                   </div>
                 </div>
 
                 <Button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-[var(--color-content-primary)] hover:bg-black text-white font-medium py-3 rounded-lg text-sm transition-colors shadow-sm"
+                  className="w-full bg-[var(--color-content-primary)] hover:bg-black text-white font-medium py-2.5 rounded-lg text-xs transition-colors mt-2"
                 >
-                  {loading ? "Authenticating Session..." : `Sign In as ${ROLES.find(r => r.id === selectedRole)?.label}`}
+                  {loading ? "Authenticating Session..." : "Sign In"}
                 </Button>
               </form>
-            </Card>
-          </motion.div>
+            ) : (
+              /* SIGN UP FORM */
+              <form onSubmit={handleSignUp} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-mono text-[var(--color-content-secondary)] font-medium mb-1 uppercase tracking-wider">
+                    FULL NAME *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Prof. Ananya Sharma"
+                    value={signupName}
+                    onChange={(e) => setSignupName(e.target.value)}
+                    className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2 text-xs text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)] font-mono"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-[var(--color-content-secondary)] font-medium mb-1 uppercase tracking-wider">
+                    EMAIL ADDRESS *
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="e.g. ananya.sharma@university.edu"
+                    value={signupEmail}
+                    onChange={(e) => setSignupEmail(e.target.value)}
+                    className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg px-3.5 py-2 text-xs text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)] font-mono"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-[var(--color-content-secondary)] font-medium mb-1 uppercase tracking-wider">
+                    SET PASSWORD *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="password"
+                      placeholder="Choose a secure password"
+                      value={signupPassword}
+                      onChange={(e) => setSignupPassword(e.target.value)}
+                      className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg pl-9 pr-3.5 py-2 text-xs text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)] font-mono"
+                      required
+                    />
+                    <KeyRound className="h-3.5 w-3.5 text-[var(--color-content-muted)] absolute left-3 top-2.5" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-mono text-[var(--color-content-secondary)] font-medium mb-1 uppercase tracking-wider">
+                    ASSIGN PRIMARY ROLE *
+                  </label>
+                  <select
+                    value={signupRole}
+                    onChange={(e) => setSignupRole(e.target.value)}
+                    className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-xs font-medium text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)]"
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.label} — {r.desc.split('.')[0]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full bg-[var(--color-brand-green)] hover:bg-[var(--color-brand-green-dark)] text-white font-medium py-2.5 rounded-lg text-xs transition-colors mt-2"
+                >
+                  {loading ? "Creating Profile..." : "Create Account & Sign In"}
+                </Button>
+              </form>
+            )}
+          </Card>
         </main>
 
         {/* Footer */}
-        <footer className="text-center text-xs text-[var(--color-content-muted)] py-4 border-t border-[var(--color-border)] max-w-5xl mx-auto w-full flex flex-col sm:flex-row justify-between items-center gap-2">
-          <span>OpsPilot © 2026 Synapse Innovators. Operational Intelligence & Execution.</span>
-          <span className="font-mono text-[10px]">AUTH MODE: CANONICAL RBAC</span>
+        <footer className="text-center text-xs text-[var(--color-content-muted)] py-4 border-t border-[var(--color-border)] max-w-md mx-auto w-full flex justify-between items-center">
+          <span>OpsPilot © 2026 Synapse Innovators</span>
+          <span className="font-mono text-[10px]">CANONICAL RBAC</span>
         </footer>
 
         {/* Google OAuth Account Picker Modal */}

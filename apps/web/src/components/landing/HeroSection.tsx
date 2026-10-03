@@ -182,7 +182,7 @@ function HeroNav() {
               </button>
 
               <Link 
-                href="/app" 
+                href="/login" 
                 className="inline-flex items-center justify-center px-4 py-2 text-xs font-semibold rounded-full text-[#0A0D0B] bg-[var(--color-brand-green)] hover:bg-[#2dd46b] transition-all shadow-[0_0_15px_rgba(34,197,94,0.2)] hover:shadow-[0_0_20px_rgba(34,197,94,0.4)] transform hover:-translate-y-0.5 duration-200"
               >
                 Go to App
@@ -533,7 +533,7 @@ export function HeroSection() {
 
             {/* Actions */}
             <div className="hero-reveal flex flex-col sm:flex-row gap-4 items-start sm:items-center">
-              <Link href="/app" className="inline-flex items-center justify-center px-7 py-3.5 text-sm font-medium rounded-sm text-black bg-white hover:bg-gray-100 transition-colors transform hover:-translate-y-0.5 duration-200">
+              <Link href="/login" className="inline-flex items-center justify-center px-7 py-3.5 text-sm font-medium rounded-sm text-black bg-white hover:bg-gray-100 transition-colors transform hover:-translate-y-0.5 duration-200">
                 See OpsPilot in Action
               </Link>
               <Link href="#platform" className="inline-flex items-center justify-center px-7 py-3.5 border border-white/10 text-sm font-medium rounded-sm text-white bg-transparent hover:bg-white/5 transition-colors transform hover:-translate-y-0.5 duration-200">

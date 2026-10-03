@@ -78,4 +78,5 @@ pub struct CreateUserRequest {
     pub department: String,
     pub team: Option<String>,
     pub tenant_id: Option<String>,
+    pub password: Option<String>,
 }
