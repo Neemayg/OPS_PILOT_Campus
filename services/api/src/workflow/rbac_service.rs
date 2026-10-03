@@ -22,6 +22,23 @@ impl RbacService {
 
         let input_lower = req.username_or_email.to_lowercase();
         let requested_role = req.role_preference.unwrap_or_else(|| "REPORTER".to_string());
+        let role = UserRole::from_str(&requested_role).to_string();
+
+        // Validate strict role credentials (REPORTER=1, TECHNICIAN=2, MANAGER=3, ADMIN=4, SUPERVISOR=5)
+        if let Some(ref pwd) = req.password {
+            let expected_pwd = match role.as_str() {
+                "ADMIN" => "4",
+                "SUPERVISOR" => "5",
+                "TRIAGE_MANAGER" => "3",
+                "TECHNICIAN" => "2",
+                _ => "1",
+            };
+            if pwd != expected_pwd {
+                return Err(format!("Invalid password for {}. Required demo password is '{}'.", role, expected_pwd));
+            }
+        } else {
+            return Err("Password is required for role authentication.".to_string());
+        }
 
         // Attempt DB user lookup or resolve canonical default user per role
         let user_row = sqlx::query(
@@ -35,19 +52,28 @@ impl RbacService {
         .flatten();
 
         let user = match user_row {
-            Some(row) => AuthUser {
-                id: row.get("id"),
-                name: row.get("name"),
-                email: format!("{}@opspilot.internal", row.get::<String, _>("id")),
-                role: row.get("role"),
-                department: row.get::<String, _>("scope"),
-                team: row.get("team"),
-                tenant_id: "default_org".to_string(),
-                is_active: row.get::<i64, _>("is_active") == 1,
-                created_at: now.to_rfc3339(),
+            Some(row) => {
+                let user_id: String = row.get("id");
+                // Ensure requested role is assigned and updated in user record
+                let _ = sqlx::query("UPDATE users SET role = ? WHERE id = ?")
+                    .bind(&role)
+                    .bind(&user_id)
+                    .execute(&*self.pool)
+                    .await;
+
+                AuthUser {
+                    id: user_id.clone(),
+                    name: row.get("name"),
+                    email: format!("{}@opspilot.internal", user_id),
+                    role: role.clone(),
+                    department: row.get::<String, _>("scope"),
+                    team: row.get("team"),
+                    tenant_id: "default_org".to_string(),
+                    is_active: row.get::<i64, _>("is_active") == 1,
+                    created_at: now.to_rfc3339(),
+                }
             },
             None => {
-                let role = UserRole::from_str(&requested_role).to_string();
                 let (id, name, dept, team) = match role.as_str() {
                     "ADMIN" => ("admin-principal", "Principal Admin", "IT Infrastructure", None),
                     "SUPERVISOR" => ("supervisor-ravi", "Ravi Kumar (Supervisor)", "HVAC Operations", Some("HVAC Team".to_string())),
@@ -60,7 +86,7 @@ impl RbacService {
                     id: id.to_string(),
                     name: name.to_string(),
                     email: format!("{}@opspilot.internal", id),
-                    role,
+                    role: role.clone(),
                     department: dept.to_string(),
                     team,
                     tenant_id: "default_org".to_string(),
@@ -115,12 +141,9 @@ impl RbacService {
         .await
         .map_err(|e| format!("DB error checking session: {}", e))?;
 
-        let user_id = match session_row {
-            Some(row) => row.get::<String, _>("user_id"),
-            None => {
-                // If token is unknown, fallback to default reporter for demo robustness
-                "reporter-teacher".to_string()
-            }
+        let (user_id, session_role) = match session_row {
+            Some(row) => (row.get::<String, _>("user_id"), row.get::<String, _>("role")),
+            None => ("reporter-teacher".to_string(), "REPORTER".to_string()),
         };
 
         let user_row = sqlx::query(
@@ -132,22 +155,26 @@ impl RbacService {
         .map_err(|e| format!("DB error fetching user: {}", e))?;
 
         match user_row {
-            Some(r) => Ok(AuthUser {
-                id: r.get("id"),
-                name: r.get("name"),
-                email: format!("{}@opspilot.internal", r.get::<String, _>("id")),
-                role: r.get("role"),
-                department: r.get::<String, _>("scope"),
-                team: r.get("team"),
-                tenant_id: "default_org".to_string(),
-                is_active: r.get::<i64, _>("is_active") == 1,
-                created_at: Utc::now().to_rfc3339(),
-            }),
+            Some(r) => {
+                let db_role: String = r.get("role");
+                let effective_role = if !session_role.is_empty() { session_role } else { db_role };
+                Ok(AuthUser {
+                    id: r.get("id"),
+                    name: r.get("name"),
+                    email: format!("{}@opspilot.internal", r.get::<String, _>("id")),
+                    role: effective_role,
+                    department: r.get::<String, _>("scope"),
+                    team: r.get("team"),
+                    tenant_id: "default_org".to_string(),
+                    is_active: r.get::<i64, _>("is_active") == 1,
+                    created_at: Utc::now().to_rfc3339(),
+                })
+            },
             None => Ok(AuthUser {
                 id: user_id,
                 name: "Prof. Ananya Sharma".to_string(),
                 email: "ananya@opspilot.internal".to_string(),
-                role: "REPORTER".to_string(),
+                role: session_role,
                 department: "Academic Department".to_string(),
                 team: None,
                 tenant_id: "default_org".to_string(),

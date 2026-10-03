@@ -117,8 +117,55 @@ let fallbackTasks: any[] = [
 ];
 
 function getFallbackData<T>(path: string, method: string, body: any): T | undefined {
-  if (path === "/health") {
+  if (path === "/health" || path === "/api/v1/health") {
     return { status: "ok", service: "opspilot-api", backend: "standalone-adapter" } as unknown as T;
+  }
+
+  if (path === "/api/v1/auth/login") {
+    const role = (body?.role_preference || "REPORTER").toUpperCase();
+    const [id, name, dept] = role === "ADMIN" 
+      ? ["admin-principal", "Principal Admin", "IT Infrastructure"] 
+      : role === "SUPERVISOR"
+      ? ["supervisor-ravi", "Ravi Kumar", "HVAC Operations"]
+      : role === "TECHNICIAN"
+      ? ["technician-dave", "Dave Miller", "HVAC Maintenance"]
+      : role === "TRIAGE_MANAGER"
+      ? ["manager-sarah", "Sarah Jenkins", "Facility Management"]
+      : ["reporter-teacher", "Prof. Ananya Sharma", "Academic Department"];
+
+    return {
+      session_token: `sess-fallback-${Date.now()}`,
+      user: {
+        id,
+        name,
+        email: `${id}@opspilot.internal`,
+        role,
+        department: dept,
+        team: role.includes("HVAC") ? "HVAC Team" : null,
+        tenant_id: "default_org",
+        is_active: true,
+        created_at: new Date().toISOString(),
+      },
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+    } as unknown as T;
+  }
+
+  if (path === "/api/v1/auth/me") {
+    return {
+      id: "reporter-teacher",
+      name: "Prof. Ananya Sharma",
+      email: "ananya@opspilot.internal",
+      role: "REPORTER",
+      department: "Academic Department",
+      team: null,
+      tenant_id: "default_org",
+      is_active: true,
+      created_at: new Date().toISOString(),
+    } as unknown as T;
+  }
+
+  if (path === "/api/v1/auth/logout") {
+    return { status: "success", message: "Logged out successfully" } as unknown as T;
   }
 
   if (path === "/api/v1/demo/reset") {
@@ -454,8 +501,10 @@ async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
     }
   }
 
+  const baseUrl = API_BASE_URL && API_BASE_URL.startsWith("http") ? API_BASE_URL : "http://localhost:8000";
+
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -1488,10 +1537,10 @@ export interface EquipmentIntegrationItem {
 
 export const AuthApi = {
   getCurrentUser: (): Promise<AuthUser> => apiFetch<AuthUser>("/api/v1/auth/me"),
-  login: (username_or_email: string, role_preference?: string): Promise<LoginResponse> =>
+  login: (username_or_email: string, role_preference?: string, password?: string): Promise<LoginResponse> =>
     apiFetch<LoginResponse>("/api/v1/auth/login", {
       method: "POST",
-      body: { username_or_email, role_preference },
+      body: { username_or_email, role_preference, password },
     }),
   logout: (): Promise<{ status: string }> =>
     apiFetch<{ status: string }>("/api/v1/auth/logout", { method: "POST" }),
