@@ -88,3 +88,33 @@ pub async fn logout(
         "message": "Logged out successfully"
     })))
 }
+
+/// POST /api/v1/auth/register
+pub async fn register(
+    State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    Json(req): Json<CreateUserRequest>,
+) -> Result<Json<LoginResponse>, (StatusCode, String)> {
+    let service = RbacService::new(Arc::new(pool));
+    match service.register(req).await {
+        Ok(res) => Ok(Json(res)),
+        Err(e) => {
+            error!("Registration failed: {}", e);
+            Err((StatusCode::BAD_REQUEST, e))
+        }
+    }
+}
+
+/// POST /api/v1/auth/role-verify
+pub async fn verify_role_pin(
+    State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    Json(req): Json<RolePinVerifyRequest>,
+) -> Result<Json<LoginResponse>, (StatusCode, String)> {
+    let service = RbacService::new(Arc::new(pool));
+    match service.verify_role_pin(req).await {
+        Ok(res) => Ok(Json(res)),
+        Err(e) => {
+            error!("Role PIN verification failed: {}", e);
+            Err((StatusCode::UNAUTHORIZED, e))
+        }
+    }
+}

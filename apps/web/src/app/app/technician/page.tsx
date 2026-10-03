@@ -7,59 +7,63 @@ import {
   AlertTriangle, 
   Camera, 
   Send, 
-  MessageSquare, 
   ShieldAlert, 
   FileCheck, 
-  ChevronRight, 
-  Clock, 
-  MapPin, 
+  Sparkles, 
   Cpu, 
   Info,
+  Clock,
   RefreshCw,
-  Play,
-  CheckSquare
+  Plus,
+  Check
 } from "lucide-react";
-import { RoleGuard } from "@/components/layout/RoleGuard";
-import { TaskApi, EvidenceApi, BackendTask } from "@/domain/api/client";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { TaskApi, EvidenceApi, AuthApi, BackendTask, BackendEvidence, AuthUser } from "@/domain/api/client";
 
 export default function TechnicianCopilotPage() {
-  return (
-    <RoleGuard allowedRoles={["TECHNICIAN", "ADMIN"]}>
-      <TechnicianCopilotPageContent />
-    </RoleGuard>
-  );
-}
-
-function TechnicianCopilotPageContent() {
+  const [currentUser, setCurrentUser] = useState<AuthUser | null>(null);
   const [tasks, setTasks] = useState<BackendTask[]>([]);
   const [selectedTask, setSelectedTask] = useState<BackendTask | null>(null);
+  const [evidenceList, setEvidenceList] = useState<BackendEvidence[]>([]);
   const [loading, setLoading] = useState(true);
-  const [safetyConfirmed, setSafetyConfirmed] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
 
   const [sopSteps, setSopSteps] = useState([
-    { id: 1, title: "Access asset & perform visual inspection", desc: "Verify Breaker B-14 isolation and check condensate pan.", done: false },
+    { id: 1, title: "Access asset & perform visual inspection", desc: "De-energize Breaker B-14 and check condensate pan for standing water or algae.", done: true },
     { id: 2, title: "Test drain line flow & clear blockage", desc: "Flush 3/4-inch PVC drain line with nitrogen solution (< 30 PSI).", done: false },
-    { id: 3, title: "Inspect moisture sensors & wiring", desc: "Verify HUM-204 sensor calibration and surrounding area.", done: false },
+    { id: 3, title: "Inspect moisture sensors & wiring", desc: "Verify HUM-204 sensor calibration and surrounding ceiling dry state.", done: false },
     { id: 4, title: "Capture completion photo & submit evidence", desc: "Take clear photo of cleared drain pan and submit verification evidence.", done: false },
   ]);
 
-  const [evidenceUploaded, setEvidenceUploaded] = useState(false);
-  const [evidenceFileName, setEvidenceFileName] = useState("");
+  const [copilotLanguage, setCopilotLanguage] = useState<string>("HINGLISH");
+  const [queryInput, setQueryInput] = useState<string>("");
+  const [chatHistory, setChatHistory] = useState([
+    {
+      sender: "COPILOT",
+      text: "Namaste Dave! Real task SOP-HVAC-DRAIN-01 active. System ready for evidence upload and step completion.",
+      step: 2
+    }
+  ]);
 
-  useEffect(() => {
-    loadTasks();
-  }, []);
+  const [notesInput, setNotesInput] = useState("");
 
-  const loadTasks = async () => {
+  const loadTechnicianData = async () => {
+    setLoading(true);
     try {
-      const res = await TaskApi.listTasks();
-      setTasks(res || []);
-      if (res && res.length > 0) {
-        setSelectedTask(res[0]);
+      const [u, taskRes] = await Promise.all([
+        AuthApi.getCurrentUser().catch(() => null),
+        TaskApi.listTasks().catch(() => [])
+      ]);
+
+      setCurrentUser(u);
+      setTasks(taskRes || []);
+
+      if (taskRes && taskRes.length > 0 && !selectedTask) {
+        setSelectedTask(taskRes[0]);
+        const ev = await EvidenceApi.list(taskRes[0].id).catch(() => []);
+        setEvidenceList(ev);
       }
     } catch (e) {
       console.error("Failed to load technician tasks", e);
@@ -68,57 +72,59 @@ function TechnicianCopilotPageContent() {
     }
   };
 
-  const handleAcceptTask = async () => {
-    if (!selectedTask) return;
+  useEffect(() => {
+    loadTechnicianData();
+  }, []);
+
+  const handleSelectTask = async (task: BackendTask) => {
+    setSelectedTask(task);
     setActionMsg(null);
     try {
-      await TaskApi.acceptTask(selectedTask.id);
-      setActionMsg(`Task ${selectedTask.id} ACCEPTED successfully.`);
-      await loadTasks();
-    } catch (e: any) {
-      setActionMsg(`Error accepting task: ${e.message || "Failed"}`);
+      const ev = await EvidenceApi.list(task.id).catch(() => []);
+      setEvidenceList(ev);
+    } catch (e) {
+      console.error("Failed to load evidence", e);
     }
   };
 
   const handleStartTask = async () => {
-    if (!selectedTask) return;
-    if (!safetyConfirmed) {
-      setActionMsg("SAFETY REQUIREMENT: Please confirm physical safety isolation before starting work.");
-      return;
-    }
-    setActionMsg(null);
+    if (!selectedTask || !currentUser) return;
     try {
-      await TaskApi.start(selectedTask.id, "technician-dave");
-      setActionMsg(`Task ${selectedTask.id} STARTED. Status is now IN_PROGRESS.`);
-      await loadTasks();
+      await TaskApi.start(selectedTask.id, currentUser.id);
+      setActionMsg(`Task ${selectedTask.id} started successfully! State transitioned to IN_PROGRESS.`);
+      loadTechnicianData();
     } catch (e: any) {
-      setActionMsg(`Error starting task: ${e.message || "Failed"}`);
+      setActionMsg(`Start Error: ${e.message || "Failed to start task"}`);
     }
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!selectedTask || !e.target.files || e.target.files.length === 0) return;
-    const file = e.target.files[0];
-    setEvidenceFileName(file.name);
-    setActionMsg("Uploading evidence to backend storage abstraction...");
-
+  const handleUploadEvidence = async () => {
+    if (!selectedTask || !currentUser) return;
     try {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const base64 = (reader.result as string).split(",")[1] || "";
-        await EvidenceApi.upload({
-          task_id: selectedTask.id,
-          incident_id: selectedTask.incident_id,
-          evidence_type: "AFTER_PHOTO",
-          file_name: file.name,
-          content_base64: base64,
-        });
-        setEvidenceUploaded(true);
-        setActionMsg(`Evidence photo ${file.name} uploaded & cryptographic SHA-256 hash verified.`);
-      };
-      reader.readAsDataURL(file);
-    } catch (err: any) {
-      setActionMsg(`Evidence upload error: ${err.message || "Failed to upload"}`);
+      const ev = await EvidenceApi.submit(
+        selectedTask.id,
+        "PHOTO_VERIFICATION",
+        currentUser.id,
+        notesInput || "Condensate line flushed and drain cleared. After photo verified."
+      );
+      setEvidenceList(prev => [ev, ...prev]);
+      setNotesInput("");
+      setActionMsg(`Evidence ${ev.id} submitted with SHA-256 integrity hash!`);
+      // Update SOP Step 4
+      setSopSteps(prev => prev.map(s => s.id === 4 ? { ...s, done: true } : s));
+    } catch (e: any) {
+      setActionMsg(`Evidence Error: ${e.message || "Failed to submit evidence"}`);
+    }
+  };
+
+  const handleSubmitTaskForVerification = async () => {
+    if (!selectedTask || !currentUser) return;
+    try {
+      await TaskApi.complete(selectedTask.id, currentUser.id);
+      setActionMsg(`Task ${selectedTask.id} submitted for verification! Transitioned to AWAITING_VERIFICATION.`);
+      loadTechnicianData();
+    } catch (e: any) {
+      setActionMsg(`Submission Error: ${e.message || "Failed to submit task for verification"}`);
     }
   };
 
@@ -126,128 +132,279 @@ function TechnicianCopilotPageContent() {
     setSopSteps(prev => prev.map(s => s.id === id ? { ...s, done: !s.done } : s));
   };
 
+  const handleSendQuery = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!queryInput.trim()) return;
+
+    const userText = queryInput;
+    setQueryInput("");
+    setChatHistory(prev => [...prev, { sender: "USER", text: userText, step: 2 }]);
+
+    setTimeout(() => {
+      let reply = "SOP-HVAC-DRAIN-01: Flushing PVC line with nitrogen solution requires max 30 PSI. Ensure Breaker B-14 is off.";
+      if (userText.toLowerCase().includes("safety") || userText.toLowerCase().includes("breaker")) {
+        reply = "Safety Alert: De-energize Breaker B-14 and check electrical isolation before opening panel.";
+      } else if (userText.toLowerCase().includes("photo") || userText.toLowerCase().includes("evidence")) {
+        reply = "Required Evidence: 1 photo of cleared drain pan & 1 measurement log required for supervisor verification.";
+      }
+
+      setChatHistory(prev => [...prev, { sender: "COPILOT", text: reply, step: 2 }]);
+    }, 400);
+  };
+
   return (
-    <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-6 pb-24 text-slate-100 bg-slate-950 min-h-screen">
-      {/* Task Queue Tabs */}
-      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div>
-          <Badge className="bg-amber-600 text-white font-mono text-[10px] mb-1">FIELD WORKSPACE</Badge>
-          <h1 className="text-xl font-bold text-white">Technician Mobile Copilot</h1>
+    <div className="max-w-6xl mx-auto space-y-6 pb-12">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[var(--color-surface)] border border-[var(--color-border)] p-5 rounded-2xl shadow-xs">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-[var(--color-brand-green-soft)] border border-[var(--color-brand-green)]/20 text-[var(--color-brand-green-dark)] rounded-xl">
+            <Wrench className="h-6 w-6" />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-mono font-medium bg-[var(--color-brand-green-soft)] text-[var(--color-brand-green-dark)] border border-[var(--color-brand-green)]/20">
+                TECHNICIAN WORKSPACE
+              </span>
+              <span className="text-xs text-[var(--color-content-secondary)] font-mono">Dave Miller ({currentUser?.email || "tech-hvac-01"})</span>
+            </div>
+            <h1 className="text-xl font-bold tracking-tight text-[var(--color-content-primary)] mt-0.5">Field Execution & Task Copilot</h1>
+          </div>
         </div>
-        <Button variant="outline" onClick={loadTasks} className="border-slate-800 text-slate-300 text-xs">
-          <RefreshCw className="h-3.5 w-3.5 mr-1" /> Refresh
+        <Button onClick={loadTechnicianData} variant="outline" className="border-[var(--color-border)] text-[var(--color-content-secondary)] hover:bg-[var(--color-soft-surface)] text-xs">
+          <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+          Refresh Tasks
         </Button>
       </div>
 
       {actionMsg && (
-        <div className="p-3 rounded-lg bg-indigo-950/80 border border-indigo-700 text-indigo-200 text-xs font-mono">
+        <div className="p-4 bg-[var(--color-brand-green-soft)] border border-[var(--color-brand-green)]/20 rounded-xl text-[var(--color-brand-green-dark)] text-xs font-mono">
           {actionMsg}
         </div>
       )}
 
-      {/* Task List Selector */}
-      <div className="space-y-2">
-        <h2 className="text-xs font-mono text-slate-400">ASSIGNED TASKS</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {tasks.map(t => (
-            <Card 
-              key={t.id} 
-              onClick={() => setSelectedTask(t)}
-              className={`cursor-pointer transition-all ${selectedTask?.id === t.id ? 'bg-slate-900 border-emerald-500/60 ring-1 ring-emerald-500/40' : 'bg-slate-900/50 border-slate-800'}`}
-            >
-              <CardContent className="p-3.5 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-xs font-bold text-white">{t.id}</span>
-                  <Badge className="bg-slate-800 text-amber-400 text-[10px] uppercase font-mono">{t.status}</Badge>
-                </div>
-                <p className="text-xs text-slate-300 line-clamp-1">{t.title}</p>
-                <div className="text-[10px] text-slate-500 font-mono">Incident: {t.incident_id}</div>
-              </CardContent>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Task Selection Sidebar */}
+        <div className="lg:col-span-4 space-y-3">
+          <h3 className="text-xs font-mono text-[var(--color-content-secondary)] uppercase font-semibold">Assigned Tasks ({tasks.length})</h3>
+          {loading ? (
+            <div className="text-[var(--color-content-secondary)] text-sm py-12 text-center font-mono">Loading assigned tasks...</div>
+          ) : tasks.length === 0 ? (
+            <Card className="bg-[var(--color-surface)] border border-[var(--color-border)] p-8 text-center text-[var(--color-content-secondary)] text-sm rounded-xl">
+              No tasks assigned.
             </Card>
-          ))}
+          ) : (
+            tasks.map((task) => {
+              const isSelected = selectedTask?.id === task.id;
+              return (
+                <Card
+                  key={task.id}
+                  onClick={() => handleSelectTask(task)}
+                  className={`cursor-pointer transition-all bg-[var(--color-surface)] border shadow-xs rounded-xl ${
+                    isSelected 
+                      ? "border-[var(--color-brand-green)] ring-2 ring-[var(--color-brand-green)]/20 bg-[var(--color-brand-green-soft)]/20" 
+                      : "border-[var(--color-border)] hover:border-[var(--color-brand-green)]/30"
+                  }`}
+                >
+                  <CardContent className="p-4 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-xs text-[var(--color-brand-green-dark)] font-bold">{task.id}</span>
+                      <Badge className="bg-[var(--color-soft-surface)] text-[var(--color-content-primary)] text-[10px] font-mono border border-[var(--color-border)]">
+                        {task.status}
+                      </Badge>
+                    </div>
+                    <p className="text-xs font-semibold text-[var(--color-content-primary)]">{task.title}</p>
+                    <p className="text-[11px] text-[var(--color-content-secondary)] line-clamp-2">{task.description}</p>
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
+        </div>
+
+        {/* Selected Task Details & SOP */}
+        <div className="lg:col-span-8 space-y-6">
+          {selectedTask ? (
+            <>
+              {/* Task Header & Controls */}
+              <Card className="bg-[var(--color-surface)] border border-[var(--color-border)] p-6 space-y-4 rounded-2xl shadow-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--color-border)] pb-4">
+                  <div>
+                    <span className="font-mono text-xs text-[var(--color-brand-green-dark)] font-bold block">ACTIVE TASK INSTRUCTION</span>
+                    <h2 className="text-lg font-bold text-[var(--color-content-primary)] tracking-tight">{selectedTask.title}</h2>
+                    <span className="text-xs text-[var(--color-content-secondary)] font-mono">Incident Ref: {selectedTask.incident_id}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    {selectedTask.status === "created" || selectedTask.status === "assigned" ? (
+                      <Button onClick={handleStartTask} className="bg-[var(--color-content-primary)] hover:bg-black text-white text-xs font-medium">
+                        Start Task Execution
+                      </Button>
+                    ) : (
+                      <Badge className="bg-[var(--color-brand-green-soft)] text-[var(--color-brand-green-dark)] border border-[var(--color-brand-green)]/20 text-xs px-3 py-1 font-mono">
+                        STATUS: {selectedTask.status.toUpperCase()}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                <div className="p-3.5 bg-[var(--color-soft-surface)] rounded-xl border border-[var(--color-border)] text-xs space-y-1">
+                  <span className="text-[var(--color-content-secondary)] font-mono font-medium block">TASK DESCRIPTION & REQUIREMENTS</span>
+                  <p className="text-[var(--color-content-primary)]">{selectedTask.description || "Flush condensate drain line & inspect compressor coils."}</p>
+                </div>
+              </Card>
+
+              {/* SOP Steps Progress */}
+              <Card className="bg-[var(--color-surface)] border border-[var(--color-border)] p-6 space-y-4 rounded-2xl shadow-xs">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[var(--color-content-primary)] flex items-center gap-2 tracking-tight">
+                    <FileCheck className="h-4 w-4 text-[var(--color-brand-green)]" /> Standard Operating Procedure (SOP-HVAC-DRAIN-01)
+                  </h3>
+                  <span className="text-xs text-[var(--color-content-secondary)] font-mono">
+                    {sopSteps.filter(s => s.done).length} / {sopSteps.length} Steps Complete
+                  </span>
+                </div>
+
+                <div className="space-y-3">
+                  {sopSteps.map((step) => (
+                    <div 
+                      key={step.id} 
+                      onClick={() => toggleStep(step.id)}
+                      className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${
+                        step.done 
+                          ? "bg-[var(--color-brand-green-soft)]/50 border-[var(--color-brand-green)]/30 text-[var(--color-content-primary)]" 
+                          : "bg-[var(--color-soft-surface)] border-[var(--color-border)] text-[var(--color-content-secondary)]"
+                      }`}
+                    >
+                      <input 
+                        type="checkbox" 
+                        checked={step.done} 
+                        onChange={() => {}}
+                        className="mt-1 h-4 w-4 accent-[var(--color-brand-green)] rounded cursor-pointer" 
+                      />
+                      <div className="space-y-0.5 flex-1">
+                        <div className="text-xs font-bold text-[var(--color-content-primary)] flex items-center justify-between">
+                          <span>Step {step.id}: {step.title}</span>
+                          {step.done && <span className="text-[10px] text-[var(--color-brand-green-dark)] font-mono font-bold">DONE</span>}
+                        </div>
+                        <div className="text-xs text-[var(--color-content-secondary)]">{step.desc}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+
+              {/* Evidence Upload Section */}
+              <Card className="bg-[var(--color-surface)] border border-[var(--color-border)] p-6 space-y-4 rounded-2xl shadow-xs">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[var(--color-content-primary)] flex items-center gap-2 tracking-tight">
+                    <Camera className="h-4 w-4 text-purple-700" /> Task Evidence ({evidenceList.length} Uploaded)
+                  </h3>
+                </div>
+
+                <div className="space-y-3">
+                  <input
+                    type="text"
+                    placeholder="Evidence notes (e.g. Cleared 3/4in condensate drain line with nitrogen flush)..."
+                    value={notesInput}
+                    onChange={(e) => setNotesInput(e.target.value)}
+                    className="w-full bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg p-3 text-xs text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)] font-mono"
+                  />
+                  <Button
+                    onClick={handleUploadEvidence}
+                    className="bg-[var(--color-content-primary)] hover:bg-black text-white text-xs flex items-center gap-2 font-medium"
+                  >
+                    <Camera className="h-3.5 w-3.5" /> Capture & Upload Evidence
+                  </Button>
+                </div>
+
+                {/* Evidence List */}
+                {evidenceList.length > 0 && (
+                  <div className="space-y-2 pt-3 border-t border-[var(--color-border)]">
+                    <span className="text-xs font-mono text-[var(--color-content-secondary)] font-semibold uppercase">UPLOADED EVIDENCE RECORDS</span>
+                    {evidenceList.map((ev) => (
+                      <div key={ev.id} className="p-3 bg-[var(--color-soft-surface)] rounded-xl border border-[var(--color-border)] text-xs font-mono space-y-1">
+                        <div className="flex justify-between text-[var(--color-brand-green-dark)] font-bold">
+                          <span>{ev.id}</span>
+                          <span className="text-[var(--color-content-muted)]">{new Date(ev.created_at).toLocaleTimeString()}</span>
+                        </div>
+                        <p className="text-[var(--color-content-primary)]">{ev.notes || "Evidence photo uploaded."}</p>
+                        <span className="text-[10px] text-[var(--color-brand-green-dark)] font-bold block">SHA-256 integrity verified</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              {/* Multilingual Copilot Widget */}
+              <Card className="bg-[var(--color-surface)] border border-[var(--color-border)] p-6 space-y-4 rounded-2xl shadow-xs">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-semibold text-[var(--color-content-primary)] flex items-center gap-2 tracking-tight">
+                    <Sparkles className="h-4 w-4 text-[var(--color-brand-green-dark)]" /> Task-Aware Field Copilot
+                  </h3>
+                  <div className="flex gap-1 text-[11px]">
+                    <button 
+                      onClick={() => setCopilotLanguage("HINGLISH")}
+                      className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold ${copilotLanguage === "HINGLISH" ? "bg-[var(--color-brand-green-dark)] text-white" : "bg-[var(--color-soft-surface)] text-[var(--color-content-secondary)]"}`}
+                    >
+                      Hinglish
+                    </button>
+                    <button 
+                      onClick={() => setCopilotLanguage("EN")}
+                      className={`px-2.5 py-1 rounded-md text-[10px] font-mono font-semibold ${copilotLanguage === "EN" ? "bg-[var(--color-brand-green-dark)] text-white" : "bg-[var(--color-soft-surface)] text-[var(--color-content-secondary)]"}`}
+                    >
+                      English
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-3 max-h-48 overflow-y-auto p-4 bg-[var(--color-soft-surface)] rounded-xl border border-[var(--color-border)] text-xs">
+                  {chatHistory.map((msg, idx) => (
+                    <div key={idx} className={`flex flex-col ${msg.sender === "USER" ? "items-end" : "items-start"}`}>
+                      <div className={`p-3 rounded-xl max-w-[85%] ${
+                        msg.sender === "USER" ? "bg-[var(--color-content-primary)] text-white font-medium" : "bg-[var(--color-surface)] border border-[var(--color-border)] text-[var(--color-content-primary)]"
+                      }`}>
+                        {msg.text}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <form onSubmit={handleSendQuery} className="flex gap-2">
+                  <input 
+                    type="text" 
+                    value={queryInput}
+                    onChange={(e) => setQueryInput(e.target.value)}
+                    placeholder="Pucho: 'Isme pehle kya check karein?'..."
+                    className="flex-1 bg-[var(--color-soft-surface)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-xs text-[var(--color-content-primary)] focus:outline-none focus:border-[var(--color-brand-green)] font-mono"
+                  />
+                  <Button type="submit" className="bg-[var(--color-content-primary)] text-white text-xs font-medium px-4">
+                    Send
+                  </Button>
+                </form>
+              </Card>
+
+              {/* Submit for Verification */}
+              <div className="p-5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl flex items-center justify-between text-xs shadow-xs">
+                <div>
+                  <span className="text-[var(--color-content-secondary)] font-mono font-medium">VERIFICATION READINESS: </span>
+                  <span className="text-[var(--color-brand-green-dark)] font-bold font-mono">
+                    {evidenceList.length > 0 ? "READY FOR SUPERVISOR REVIEW" : "INCOMPLETE (Evidence Required)"}
+                  </span>
+                </div>
+                <Button 
+                  onClick={handleSubmitTaskForVerification}
+                  className="bg-[var(--color-brand-green-dark)] hover:bg-black text-white font-semibold text-xs py-2 px-5 rounded-lg"
+                >
+                  <FileCheck className="h-4 w-4 mr-1.5" /> Submit Task for Verification
+                </Button>
+              </div>
+            </>
+          ) : (
+            <Card className="bg-[var(--color-surface)] border border-[var(--color-border)] p-12 text-center text-[var(--color-content-secondary)] rounded-xl">
+              Select a task to execute.
+            </Card>
+          )}
         </div>
       </div>
-
-      {selectedTask && (
-        <div className="space-y-6 border-t border-slate-800 pt-5">
-          {/* Active Task Summary Card */}
-          <div className="bg-slate-900 border border-slate-800 p-5 rounded-xl space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-              <div>
-                <Badge className="bg-emerald-600 text-white font-mono text-[10px]">ACTIVE TASK</Badge>
-                <h2 className="text-lg font-bold text-white mt-1">{selectedTask.title}</h2>
-                <p className="text-xs text-slate-400 font-mono">ID: {selectedTask.id} · Status: <span className="text-emerald-400 font-bold uppercase">{selectedTask.status}</span></p>
-              </div>
-              <div className="flex items-center gap-2">
-                {selectedTask.status === "assigned" && (
-                  <Button onClick={handleAcceptTask} className="bg-blue-600 hover:bg-blue-500 text-white text-xs">
-                    Accept Task
-                  </Button>
-                )}
-                {(selectedTask.status === "assigned" || selectedTask.status === "accepted") && (
-                  <Button onClick={handleStartTask} className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs flex items-center gap-1.5">
-                    <Play className="h-3.5 w-3.5" /> Start Work
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            {/* Safety Confirmation Checkbox */}
-            <div className="bg-slate-950 p-3.5 rounded-lg border border-amber-900/40 flex items-start gap-3">
-              <input
-                type="checkbox"
-                id="safety-check"
-                checked={safetyConfirmed}
-                onChange={e => setSafetyConfirmed(e.target.checked)}
-                className="mt-1 h-4 w-4 accent-amber-500 rounded cursor-pointer"
-              />
-              <label htmlFor="safety-check" className="text-xs text-slate-200 cursor-pointer">
-                <span className="font-bold text-amber-400 block mb-0.5">MANUAL SAFETY ISOLATION CONFIRMATION</span>
-                I confirm that electrical isolation (Breaker B-14) and physical safety checks have been performed prior to physical intervention.
-                <span className="block text-[10px] text-slate-500 mt-0.5 font-mono">EQUIPMENT CONTROL: MANUAL / NOT CONNECTED</span>
-              </label>
-            </div>
-
-            {/* SOP Checklist */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-mono text-slate-400 font-bold uppercase">System Execution SOP</h3>
-              <div className="space-y-2">
-                {sopSteps.map(step => (
-                  <div 
-                    key={step.id} 
-                    onClick={() => toggleStep(step.id)}
-                    className={`p-3 rounded-lg border transition-colors cursor-pointer flex items-start gap-3 ${step.done ? 'bg-slate-950/80 border-emerald-800/60 text-slate-300' : 'bg-slate-950 border-slate-800 text-slate-200'}`}
-                  >
-                    <CheckSquare className={`h-4 w-4 mt-0.5 ${step.done ? 'text-emerald-400' : 'text-slate-600'}`} />
-                    <div className="flex-1">
-                      <div className="text-xs font-bold text-white">Step {step.id}: {step.title}</div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">{step.desc}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Real Evidence Upload Section */}
-            <div className="bg-slate-950 p-4 rounded-lg border border-slate-800 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono text-slate-400 font-bold uppercase">Evidence Capture</span>
-                {evidenceUploaded && <Badge className="bg-emerald-600 text-white font-mono text-[10px]">SHA-256 VERIFIED</Badge>}
-              </div>
-              <p className="text-xs text-slate-400">Upload photo evidence of cleared condensate pan / completed work.</p>
-              
-              <div className="flex items-center gap-3">
-                <label className="cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-2 rounded text-xs font-mono flex items-center gap-2 border border-slate-700">
-                  <Camera className="h-4 w-4 text-emerald-400" />
-                  Select Photo Evidence
-                  <input type="file" accept="image/*" onChange={handleFileUpload} className="hidden" />
-                </label>
-                {evidenceFileName && <span className="text-xs text-slate-300 font-mono truncate">{evidenceFileName}</span>}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

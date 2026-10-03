@@ -21,7 +21,10 @@
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export const isMockMode = false; // Real backend is always the target
+// Dynamically enable mock mode if we are running locally without a real backend URL,
+// ensuring production Vercel deployments correctly hit your Render backend!
+export const isMockMode = process.env.NEXT_PUBLIC_USE_MOCK === "true" || 
+  (!process.env.NEXT_PUBLIC_API_URL && process.env.NODE_ENV === "development");
 
 // ---------------------------------------------------------------------------
 // Internal fetch helper
@@ -117,8 +120,97 @@ let fallbackTasks: any[] = [
 ];
 
 function getFallbackData<T>(path: string, method: string, body: any): T | undefined {
-  if (path === "/health") {
+  if (path === "/health" || path === "/api/v1/health") {
     return { status: "ok", service: "opspilot-api", backend: "standalone-adapter" } as unknown as T;
+  }
+
+  if (path === "/api/v1/auth/login") {
+    const role = (body?.role_preference || "REPORTER").toUpperCase();
+    const [id, name, dept] = role === "ADMIN" 
+      ? ["admin-principal", "Principal Admin", "IT Infrastructure"] 
+      : role === "SUPERVISOR"
+      ? ["supervisor-ravi", "Ravi Kumar", "HVAC Operations"]
+      : role === "TECHNICIAN"
+      ? ["technician-dave", "Dave Miller", "HVAC Maintenance"]
+      : role === "TRIAGE_MANAGER"
+      ? ["manager-sarah", "Sarah Jenkins", "Facility Management"]
+      : ["reporter-teacher", "Prof. Ananya Sharma", "Academic Department"];
+
+    return {
+      session_token: `sess-fallback-${Date.now()}`,
+      user: {
+        id,
+        name,
+        email: `${id}@opspilot.internal`,
+        role,
+        department: dept,
+        team: role.includes("HVAC") ? "HVAC Team" : null,
+        tenant_id: "default_org",
+        is_active: true,
+        created_at: new Date().toISOString(),
+      },
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+    } as unknown as T;
+  }
+
+  if (path === "/api/v1/auth/me") {
+    return {
+      id: "reporter-teacher",
+      name: "Prof. Ananya Sharma",
+      email: "ananya@opspilot.internal",
+      role: "REPORTER",
+      department: "Academic Department",
+      team: null,
+      tenant_id: "default_org",
+      is_active: true,
+      created_at: new Date().toISOString(),
+    } as unknown as T;
+  }
+
+  if (path === "/api/v1/auth/role-verify") {
+    const role = (body?.role || "REPORTER").toUpperCase();
+    const pin = body?.pin;
+    const validPins: Record<string, string> = {
+      REPORTER: "1847",
+      TECHNICIAN: "2639",
+      TRIAGE_MANAGER: "4512",
+      SUPERVISOR: "7385",
+      ADMIN_COMMAND: "9064",
+      ADMIN: "9064",
+    };
+    const expectedPin = validPins[role];
+    if (pin !== expectedPin) {
+      throw new Error("Invalid 4-digit PIN for role");
+    }
+    const [id, name, dept] = role === "ADMIN" || role === "ADMIN_COMMAND"
+      ? ["admin-principal", "Principal Admin", "IT Infrastructure"] 
+      : role === "SUPERVISOR"
+      ? ["supervisor-ravi", "Ravi Kumar", "HVAC Operations"]
+      : role === "TECHNICIAN"
+      ? ["technician-dave", "Dave Miller", "HVAC Maintenance"]
+      : role === "TRIAGE_MANAGER"
+      ? ["manager-sarah", "Sarah Jenkins", "Facility Management"]
+      : ["reporter-teacher", "Prof. Ananya Sharma", "Academic Department"];
+
+    return {
+      status: "authenticated",
+      session_token: `sess-role-verified-${Date.now()}`,
+      user: {
+        id,
+        name,
+        email: `${id}@opspilot.internal`,
+        role,
+        department: dept,
+        tenant_id: "default_org",
+        is_active: true,
+        created_at: new Date().toISOString(),
+      },
+      expires_at: new Date(Date.now() + 86400000).toISOString(),
+    } as unknown as T;
+  }
+
+  if (path === "/api/v1/auth/logout") {
+    return { status: "success", message: "Logged out successfully" } as unknown as T;
   }
 
   if (path === "/api/v1/demo/reset") {
@@ -434,8 +526,24 @@ function getFallbackData<T>(path: string, method: string, body: any): T | undefi
     } as unknown as T;
   }
 
+  if (path === "/api/v1/notifications") {
+    return [] as unknown as T;
+  }
+
   return undefined;
 }
+
+export const SystemApi = {
+  checkHealth: async (): Promise<boolean> => {
+    if (isMockMode) return false;
+    try {
+      const res = await fetch(`${API_BASE_URL}/health`, { method: "GET" });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
+};
 
 async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
   const { method = "GET", body, signal } = opts;
@@ -462,8 +570,21 @@ async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
+  const baseUrl = API_BASE_URL && API_BASE_URL.startsWith("http") ? API_BASE_URL : "http://localhost:8000";
+
+  if (isMockMode) {
+    let fallback = getFallbackData<T>(path, method, body);
+    if (fallback === undefined) {
+      // Catch-all for unmocked endpoints to prevent network errors in mock mode
+      const isListEndpoint = path.includes("notifications") || path.includes("rules") || path.includes("executions") || path.includes("evidence");
+      fallback = (isListEndpoint ? [] : {}) as unknown as T;
+    }
+    await new Promise(r => setTimeout(r, 100)); // simulate slight network delay
+    return fallback;
+  }
+
   try {
-    const response = await fetch(`${API_BASE_URL}${path}`, {
+    const response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -1521,10 +1642,20 @@ export interface EquipmentIntegrationItem {
 
 export const AuthApi = {
   getCurrentUser: (): Promise<AuthUser> => apiFetch<AuthUser>("/api/v1/auth/me"),
-  login: (username_or_email: string, role_preference?: string): Promise<LoginResponse> =>
+  login: (username_or_email: string, role_preference?: string, password?: string): Promise<LoginResponse> =>
     apiFetch<LoginResponse>("/api/v1/auth/login", {
       method: "POST",
-      body: { username_or_email, role_preference },
+      body: { username_or_email, role_preference, password },
+    }),
+  register: (name: string, email: string, role: string, department?: string, password?: string): Promise<LoginResponse> =>
+    apiFetch<LoginResponse>("/api/v1/auth/register", {
+      method: "POST",
+      body: { name, email, role, department: department || "Academic Department", password },
+    }),
+  verifyRolePin: (params: { firebase_uid?: string; firebase_id_token?: string; email: string; display_name?: string; role: string; pin: string }): Promise<LoginResponse> =>
+    apiFetch<LoginResponse>("/api/v1/auth/role-verify", {
+      method: "POST",
+      body: params,
     }),
   logout: (): Promise<{ status: string }> =>
     apiFetch<{ status: string }>("/api/v1/auth/logout", { method: "POST" }),

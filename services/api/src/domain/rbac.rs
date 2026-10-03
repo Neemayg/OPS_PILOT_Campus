@@ -78,4 +78,15 @@ pub struct CreateUserRequest {
     pub department: String,
     pub team: Option<String>,
     pub tenant_id: Option<String>,
+    pub password: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RolePinVerifyRequest {
+    pub firebase_uid: Option<String>,
+    pub firebase_id_token: Option<String>,
+    pub email: String,
+    pub display_name: Option<String>,
+    pub role: String,
+    pub pin: String,
 }
