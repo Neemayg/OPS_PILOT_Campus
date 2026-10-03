@@ -21,7 +21,10 @@
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export const isMockMode = true; // Set to true by default to prevent Next.js Dev Overlay from throwing network errors when Rust backend is offline.
+// Dynamically enable mock mode if we are running locally without a real backend URL,
+// ensuring production Vercel deployments correctly hit your Render backend!
+export const isMockMode = process.env.NEXT_PUBLIC_USE_MOCK === "true" || 
+  (!process.env.NEXT_PUBLIC_API_URL && process.env.NODE_ENV === "development");
 
 // ---------------------------------------------------------------------------
 // Internal fetch helper
