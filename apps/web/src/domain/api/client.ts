@@ -484,6 +484,10 @@ function getFallbackData<T>(path: string, method: string, body: any): T | undefi
     } as unknown as T;
   }
 
+  if (path === "/api/v1/notifications") {
+    return [] as unknown as T;
+  }
+
   return undefined;
 }
 
@@ -519,11 +523,14 @@ async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
   const baseUrl = API_BASE_URL && API_BASE_URL.startsWith("http") ? API_BASE_URL : "http://localhost:8000";
 
   if (isMockMode) {
-    const fallback = getFallbackData<T>(path, method, body);
-    if (fallback !== undefined) {
-      await new Promise(r => setTimeout(r, 100)); // simulate slight network delay
-      return fallback;
+    let fallback = getFallbackData<T>(path, method, body);
+    if (fallback === undefined) {
+      // Catch-all for unmocked endpoints to prevent network errors in mock mode
+      const isListEndpoint = path.includes("notifications") || path.includes("rules") || path.includes("executions") || path.includes("evidence");
+      fallback = (isListEndpoint ? [] : {}) as unknown as T;
     }
+    await new Promise(r => setTimeout(r, 100)); // simulate slight network delay
+    return fallback;
   }
 
   try {
