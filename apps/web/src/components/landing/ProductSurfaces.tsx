@@ -1,122 +1,148 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { Monitor, Smartphone, Terminal } from "lucide-react";
+import React, { useRef } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
 
 export function ProductSurfaces() {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(() => {
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (prefersReducedMotion) {
+      gsap.set(".surface-anim", { opacity: 1, y: 0 });
+      return;
+    }
+
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: containerRef.current,
+        start: "top 80%",
+        toggleActions: "play none none reverse"
+      }
+    });
+
+    tl.fromTo(".surface-header", 
+      { opacity: 0, y: 20 },
+      { opacity: 1, y: 0, duration: 0.8, ease: "power2.out" }
+    )
+    .fromTo(".surface-card",
+      { opacity: 0, y: 30 },
+      { opacity: 1, y: 0, duration: 0.8, stagger: 0.2, ease: "power2.out" },
+      "-=0.4"
+    );
+
+  }, { scope: containerRef });
+
   return (
-    <section className="py-32 bg-[var(--color-canvas)] border-t border-[var(--color-border)]">
+    <section ref={containerRef} className="pt-8 pb-24 lg:pt-12 lg:pb-32 bg-[var(--color-canvas)]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
-        <div className="text-center mb-24">
-          <h2 className="text-4xl font-semibold text-[var(--color-content-primary)] tracking-tight">
+        <div className="surface-header surface-anim mb-16 max-w-2xl text-left">
+          <span className="text-xs font-mono font-semibold text-[var(--color-content-secondary)] tracking-widest uppercase mb-4 block">
+            04 · PRODUCT SURFACES
+          </span>
+          <h2 className="text-3xl lg:text-4xl font-semibold tracking-tight text-[var(--color-content-primary)] mb-6 leading-tight">
             One operational system.<br/>
-            <span className="text-[var(--color-content-secondary)]">Three ways to work.</span>
+            <span className="text-[1.1em] font-bold text-[var(--color-brand-green)]">Three ways</span> to work.
           </h2>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           
           {/* Main Web Surface */}
-          <motion.div 
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="lg:col-span-8 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-8 flex flex-col justify-between"
-          >
-            <div className="mb-12">
-              <div className="flex items-center gap-3 mb-2">
-                <Monitor className="w-5 h-5 text-[var(--color-content-primary)]" />
-                <h3 className="text-lg font-semibold text-[var(--color-content-primary)]">WEB</h3>
-              </div>
-              <p className="text-sm text-[var(--color-content-secondary)]">Supervisor operations surface</p>
-            </div>
-            
-            <div className="w-full bg-[var(--color-soft-surface)] rounded-xl border border-[var(--color-border)] p-4 shadow-inner">
-              {/* Mock Web Interface */}
-              <div className="flex justify-between items-center border-b border-[var(--color-border)] pb-4 mb-4">
-                <div className="font-mono text-xs font-semibold">OPSPILOT COMMAND CENTER</div>
-                <div className="flex gap-2">
-                  <div className="w-2 h-2 rounded-full bg-[var(--color-error)]"></div>
-                  <div className="w-2 h-2 rounded-full bg-[var(--color-warning)]"></div>
-                  <div className="w-2 h-2 rounded-full bg-[var(--color-brand-green-soft)]"></div>
+          <div className="surface-card surface-anim flex flex-col">
+            <div className="flex-grow bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-4 md:p-6 mb-4 relative overflow-hidden h-[340px] shadow-sm flex flex-col items-center justify-center bg-gray-50/50">
+              
+              {/* Macbook Frame */}
+              <div className="w-full max-w-sm bg-white border border-gray-200 rounded-lg shadow-xl overflow-hidden flex flex-col h-48">
+                {/* Macbook Header */}
+                <div className="h-6 bg-gray-100 border-b border-gray-200 flex items-center px-3 gap-1.5 flex-shrink-0">
+                  <div className="w-2.5 h-2.5 rounded-full bg-red-400"></div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-amber-400"></div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-green-400"></div>
                 </div>
-              </div>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="col-span-1 border border-[var(--color-border)] rounded bg-white p-3 h-32">
-                  <div className="w-1/2 h-2 bg-gray-200 rounded mb-2"></div>
-                  <div className="w-full h-1 bg-gray-100 rounded mb-1"></div>
-                  <div className="w-3/4 h-1 bg-gray-100 rounded"></div>
-                </div>
-                <div className="col-span-2 border border-[var(--color-border)] rounded bg-white p-3 h-32 flex flex-col justify-between">
-                  <div>
-                    <div className="w-1/3 h-2 bg-gray-200 rounded mb-4"></div>
-                    <div className="flex gap-2">
-                      <div className="w-16 h-8 bg-gray-50 rounded border border-gray-100"></div>
-                      <div className="w-16 h-8 bg-gray-50 rounded border border-gray-100"></div>
-                    </div>
+                {/* Macbook Content */}
+                <div className="flex-grow flex flex-col">
+                  <div className="flex border-b border-[var(--color-border)] bg-[#fdfdfc] text-[9px] font-mono text-[var(--color-content-secondary)] uppercase">
+                    <div className="px-3 py-2 bg-[var(--color-brand-green-dark)] text-white font-semibold">Incident</div>
+                    <div className="px-3 py-2 border-l border-[var(--color-border)]">Context</div>
+                    <div className="px-3 py-2 border-l border-[var(--color-border)]">Decision</div>
+                    <div className="px-3 py-2 border-l border-[var(--color-border)]">Task</div>
                   </div>
-                  <div className="w-full h-1 bg-gray-100 rounded"></div>
+                  <div className="p-4 bg-white flex-grow">
+                    <p className="text-sm font-semibold text-[var(--color-content-primary)] mb-1">OP-2048 · Room 204</p>
+                    <p className="text-xs text-[var(--color-content-secondary)]">AC-204 · Priority P1 · Ravi Kumar</p>
+                  </div>
                 </div>
               </div>
+
             </div>
-          </motion.div>
+            <p className="text-xs font-mono font-semibold text-[var(--color-content-secondary)] uppercase tracking-wider">
+              WEB PWA — Supervisor / Operations
+            </p>
+          </div>
 
-          <div className="lg:col-span-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-8">
-            
-            {/* Mobile Surface */}
-            <motion.div 
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="bg-[var(--color-content-primary)] text-white rounded-2xl p-8 flex flex-col justify-between"
-            >
-              <div className="mb-8">
-                <div className="flex items-center gap-3 mb-2">
-                  <Smartphone className="w-5 h-5" />
-                  <h3 className="text-lg font-semibold">MOBILE / PWA</h3>
-                </div>
-                <p className="text-sm text-gray-400">Technician field experience</p>
-              </div>
+          {/* Mobile Surface */}
+          <div className="surface-card surface-anim flex flex-col">
+            <div className="flex-grow bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-4 md:p-6 mb-4 relative overflow-hidden h-[340px] shadow-sm flex flex-col items-center justify-center bg-gray-50/50">
               
-              <div className="w-3/4 mx-auto bg-black rounded-[2rem] border-4 border-gray-800 p-3 h-48 relative overflow-hidden flex flex-col gap-2">
-                <div className="w-1/3 h-1 bg-gray-800 mx-auto rounded-full mb-2"></div>
-                <div className="w-full h-8 bg-gray-900 rounded-lg"></div>
-                <div className="w-full h-12 bg-white/10 rounded-lg mt-auto flex items-center justify-center text-[10px] font-bold tracking-widest">
-                  START WORK
+              {/* iPhone Frame */}
+              <div className="w-[160px] h-[300px] bg-[var(--color-brand-green-dark)] rounded-[32px] shadow-2xl border-[6px] border-gray-900 p-3 flex flex-col gap-3 text-white relative overflow-hidden">
+                {/* Dynamic Island / Notch */}
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 w-16 h-4 bg-gray-900 rounded-b-xl z-10"></div>
+                
+                {/* iPhone Content */}
+                <div className="mt-5">
+                  <p className="text-[9px] text-white/70 font-mono tracking-wider mb-1">TASK-812</p>
+                  <p className="text-xs font-semibold leading-tight">AC-204<br/>Room 204</p>
+                </div>
+                <div className="mt-auto flex flex-col gap-2 pb-1">
+                  <button className="w-full bg-[var(--color-brand-green)] py-2 rounded-lg text-[10px] font-bold hover:bg-opacity-90 text-black">
+                    Start Work
+                  </button>
+                  <button className="w-full bg-white/10 py-2 rounded-lg text-[10px] font-bold border border-white/20 hover:bg-white/20">
+                    Evidence
+                  </button>
                 </div>
               </div>
-            </motion.div>
 
-            {/* CLI Surface */}
-            <motion.div 
-              initial={{ opacity: 0, x: 20 }}
-              whileInView={{ opacity: 1, x: 0 }}
-              viewport={{ once: true }}
-              transition={{ duration: 0.6, delay: 0.4 }}
-              className="bg-black text-white rounded-2xl p-6 border border-gray-800 flex flex-col justify-between font-mono"
-            >
-              <div className="mb-6">
-                <div className="flex items-center gap-3 mb-2 text-gray-400">
-                  <Terminal className="w-4 h-4" />
-                  <h3 className="text-sm font-semibold tracking-wider">CLI</h3>
-                </div>
-                <p className="text-xs text-gray-500 font-sans">Power-user / operator control plane</p>
-              </div>
+            </div>
+            <p className="text-xs font-mono font-semibold text-[var(--color-content-secondary)] uppercase tracking-wider">
+              MOBILE PWA — Technician / Field Work
+            </p>
+          </div>
+
+          {/* CLI Surface */}
+          <div className="surface-card surface-anim flex flex-col">
+            <div className="flex-grow bg-[var(--color-surface)] border border-[var(--color-border)] rounded-xl p-4 md:p-6 mb-4 relative overflow-hidden h-[340px] shadow-sm flex flex-col items-center justify-center bg-gray-50/50">
               
-              <div className="text-xs text-[var(--color-brand-green-soft)] leading-relaxed opacity-80">
-                <span className="text-gray-500">$</span> opspilot replay OP-2048<br/>
-                <br/>
-                <span className="text-gray-400">09:14</span> SIGNAL_RECEIVED<br/>
-                <span className="text-gray-400">09:15</span> CONTEXT_ASSEMBLED<br/>
-                <span className="text-gray-400">09:17</span> APPROVED<br/>
-                <span className="text-gray-400">09:26</span> WORK_STARTED<br/>
-                <span className="text-gray-400">09:47</span> RESOLUTION_CONFIRMED
+              {/* Terminal Frame */}
+              <div className="w-full max-w-sm bg-[#0A0D0B] rounded-lg shadow-xl overflow-hidden flex flex-col h-48 border border-gray-800">
+                {/* Terminal Header */}
+                <div className="h-6 bg-[#1A1D1B] border-b border-gray-800 flex items-center px-3 gap-1.5 flex-shrink-0">
+                  <div className="w-2.5 h-2.5 rounded-full bg-gray-600"></div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-gray-600"></div>
+                  <div className="w-2.5 h-2.5 rounded-full bg-gray-600"></div>
+                </div>
+                {/* Terminal Content */}
+                <div className="flex-grow p-4 text-[10px] sm:text-[11px] font-mono leading-relaxed text-[var(--color-brand-green-soft)] opacity-90 overflow-hidden">
+                  <span className="text-gray-500">$</span> opspilot replay OP-2048<br/>
+                  <br/>
+                  <span className="text-gray-400">09:14</span> SIGNAL_RECEIVED<br/>
+                  <span className="text-gray-400">09:15</span> CONTEXT_ASSEMBLED<br/>
+                  <span className="text-gray-400">09:15</span> DECISION_GENERATED<br/>
+                  <span className="text-gray-400">09:17</span> APPROVED<br/>
+                  <span className="text-gray-400">09:26</span> WORK_STARTED<br/>
+                  <span className="text-gray-400">09:41</span> EVIDENCE_ADDED<br/>
+                  <span className="text-gray-400">09:47</span> RESOLUTION_CONFIRMED
+                </div>
               </div>
-            </motion.div>
 
+            </div>
+            <p className="text-xs font-mono font-semibold text-[var(--color-content-secondary)] uppercase tracking-wider">
+              RUST CLI — Operator / Control Plane
+            </p>
           </div>
 
         </div>
