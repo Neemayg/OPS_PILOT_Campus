@@ -1,4 +1,5 @@
 "use client"
+import { getApiBaseUrl } from "@/domain/api/client"
 import { useEffect, useState } from "react"
 
 export interface DomainStreamEvent {
@@ -15,7 +16,7 @@ export function useRealtimeStream(actorId: string = "user-01") {
   const [lastEvent, setLastEvent] = useState<DomainStreamEvent | null>(null)
 
   useEffect(() => {
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+    const baseUrl = getApiBaseUrl()
     const streamUrl = `${baseUrl}/api/v1/stream`
 
     // Create EventSource with actor header passed via request params or default connection

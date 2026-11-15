@@ -18,8 +18,51 @@
 // Configuration
 // ---------------------------------------------------------------------------
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const API_URL_KEY = "opspilot_api_url";
+
+function cleanUrl(u: string): string {
+  return u.trim().replace(/\/+$/, "");
+}
+
+/**
+ * Backend address. Resolution order:
+ *  1. `?api=https://...` in the page URL (saved for next time),
+ *  2. the address saved in this browser (Login page → "Backend connection"),
+ *  3. NEXT_PUBLIC_API_URL from the build,
+ *  4. http://localhost:8000.
+ * This lets the Vercel-hosted app talk to a backend running on a laptop
+ * (directly via localhost, or through a tunnel) without redeploying.
+ */
+export function getApiBaseUrl(): string {
+  if (typeof window !== "undefined") {
+    try {
+      const fromQuery = new URLSearchParams(window.location.search).get("api");
+      if (fromQuery && /^https?:\/\//.test(fromQuery)) {
+        localStorage.setItem(API_URL_KEY, cleanUrl(fromQuery));
+      }
+      const saved = localStorage.getItem(API_URL_KEY);
+      if (saved && /^https?:\/\//.test(saved)) return cleanUrl(saved);
+    } catch {
+      // storage unavailable
+    }
+  }
+  const env = process.env.NEXT_PUBLIC_API_URL;
+  return env && env.startsWith("http") ? cleanUrl(env) : "http://localhost:8000";
+}
+
+/** Save (or clear, with null) the backend address for this browser. */
+export function setApiBaseUrl(url: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (url && /^https?:\/\//.test(url.trim())) localStorage.setItem(API_URL_KEY, cleanUrl(url));
+    else localStorage.removeItem(API_URL_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+/** @deprecated use getApiBaseUrl(); kept for older imports. */
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 // Dynamically enable mock mode if we are running locally without a real backend URL,
 // ensuring production Vercel deployments correctly hit your Render backend!
@@ -537,7 +580,7 @@ export const SystemApi = {
   checkHealth: async (): Promise<boolean> => {
     if (isMockMode) return false;
     try {
-      const res = await fetch(`${API_BASE_URL}/health`, { method: "GET" });
+      const res = await fetch(`${getApiBaseUrl()}/health`, { method: "GET" });
       return res.ok;
     } catch {
       return false;
@@ -570,7 +613,7 @@ async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const baseUrl = API_BASE_URL && API_BASE_URL.startsWith("http") ? API_BASE_URL : "http://localhost:8000";
+  const baseUrl = getApiBaseUrl();
 
   if (isMockMode) {
     let fallback = getFallbackData<T>(path, method, body);
@@ -1896,7 +1939,7 @@ export interface OperationsBoard {
 export function fileUrl(path?: string | null): string {
   if (!path) return "";
   if (path.startsWith("http") || path.startsWith("data:")) return path;
-  const base = API_BASE_URL && API_BASE_URL.startsWith("http") ? API_BASE_URL : "http://localhost:8000";
+  const base = getApiBaseUrl();
   return `${base}${path}`;
 }
 

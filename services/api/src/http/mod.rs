@@ -11,10 +11,14 @@ use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 
 pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
+    // Any origin (the PWA may be served from Vercel, localhost or a tunnel).
+    // `allow_private_network` answers Chrome's Private Network Access
+    // preflight so a public site can call a backend on localhost.
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods(Any)
-        .allow_headers(Any);
+        .allow_headers(Any)
+        .allow_private_network(true);
 
     let state = (pool.clone(), config.clone());
 

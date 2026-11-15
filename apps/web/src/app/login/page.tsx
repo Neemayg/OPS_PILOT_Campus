@@ -25,6 +25,7 @@ import {
   UserPlus
 } from "lucide-react";
 import { AuthApi } from "@/domain/api/client";
+import { BackendConnection } from "@/components/layout/BackendConnection";
 import { signInWithGooglePopup, signOutFirebase, AuthenticatedGoogleUser } from "@/lib/firebase/auth";
 import { syncUserToFirestore } from "@/lib/firebase/firestore";
 
@@ -634,6 +635,7 @@ export default function LoginPage() {
         </div>
       )}
 
+    <BackendConnection />
     </div>
   );
 }

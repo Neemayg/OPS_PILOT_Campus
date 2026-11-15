@@ -6,7 +6,7 @@
  * and automated/manual synchronization draining against the authoritative Axum backend.
  */
 
-import { TaskApi, EvidenceApi, isApiError } from "@/domain/api/client";
+import { TaskApi, EvidenceApi, isApiError, getApiBaseUrl } from "@/domain/api/client";
 
 export type SyncState = "CONFIRMED_SERVER" | "PENDING_SYNC" | "SYNCING" | "CONFLICT" | "OFFLINE_DRAFT" | "FAILED";
 
@@ -35,7 +35,7 @@ export async function checkBackendReachability(): Promise<boolean> {
   if (!navigator.onLine) return false;
 
   try {
-    const backendUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+    const backendUrl = getApiBaseUrl();
     const res = await fetch(`${backendUrl}/health`, { method: "GET", signal: AbortSignal.timeout(3000) });
     return res.ok;
   } catch {
