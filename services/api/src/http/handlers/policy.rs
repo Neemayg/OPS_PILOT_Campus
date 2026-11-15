@@ -21,10 +21,36 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 pub async fn evaluate_policy(
-    State((pool, _config)): State<(DbPool, Arc<Config>)>,
+    State((pool, config)): State<(DbPool, Arc<Config>)>,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Json<PolicyEvaluationResponse>, AppError> {
+    let reporter: Option<Option<String>> =
+        sqlx::query_scalar("SELECT reporter_id FROM incidents WHERE id = ?")
+            .bind(&id)
+            .fetch_optional(&pool)
+            .await?;
+    let fallback_actor = reporter
+        .flatten()
+        .unwrap_or_else(|| "supervisor-01".to_string());
+    let (actor_id, actor_authority) =
+        crate::auth::resolve_request_actor(&pool, &config, &headers, &fallback_actor).await?;
+    Ok(Json(
+        run_policy_evaluation(&pool, &id, actor_id, actor_authority).await?,
+    ))
+}
+
+/// Evaluate the deterministic policy for an incident on behalf of an already
+/// resolved actor. Used by the HTTP handler and by the server-side intake
+/// pipeline (which evaluates as `SYSTEM`).
+pub async fn run_policy_evaluation(
+    pool: &DbPool,
+    id: &str,
+    actor_id: String,
+    actor_authority: String,
+) -> Result<PolicyEvaluationResponse, AppError> {
+    let pool = pool.clone();
+    let id = id.to_string();
     let incident = sqlx::query_as::<_, Incident>(
         "SELECT id, raw_signal, reporter_id, location_id, asset_id, status, created_at, updated_at FROM incidents WHERE id = ?",
     )
@@ -72,28 +98,20 @@ pub async fn evaluate_policy(
     let dec = dec_row.unwrap();
 
     let raw_signal_lower = incident.raw_signal.to_lowercase();
-    let is_safety_critical = raw_signal_lower.contains("spark")
-        || raw_signal_lower.contains("fire")
-        || raw_signal_lower.contains("emergency")
-        || raw_signal_lower.contains("chemical");
-
-    let is_tier3_action =
-        raw_signal_lower.contains("chemical") || raw_signal_lower.contains("electrical hazard");
-
-    let raw_actor_id = headers
-        .get("x-actor-id")
-        .and_then(|h| h.to_str().ok())
-        .unwrap_or_else(|| {
-            incident
-                .reporter_id
-                .as_deref()
-                .unwrap_or("supervisor-01")
-        });
-
-    let (actor_id, actor_authority) = match crate::workflow::user_service::UserService::resolve_actor(&pool, raw_actor_id).await {
-        Ok(u) => (u.id, u.role),
-        Err(_) => (raw_actor_id.to_string(), "SUPERVISOR".to_string()),
-    };
+    // Safety screen over the report and the AI's urgency/environment cues.
+    let und_cues: String = serde_json::from_str::<serde_json::Value>(&und.structured_payload)
+        .ok()
+        .map(|v| {
+            ["urgency_cues", "environmental_cues"]
+                .iter()
+                .filter_map(|k| v[*k].as_array())
+                .flatten()
+                .filter_map(|x| x.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap_or_default();
+    let (is_safety_critical, is_tier3_action) = safety_screen(&raw_signal_lower, &und_cues.to_lowercase());
 
     let input = PolicyEvaluationInput {
         incident_id: id.clone(),
@@ -165,7 +183,7 @@ pub async fn evaluate_policy(
     )
     .await?;
 
-    Ok(Json(PolicyEvaluationResponse {
+    Ok(PolicyEvaluationResponse {
         id: eval_id,
         incident_id: id,
         decision_id: dec.id,
@@ -179,7 +197,7 @@ pub async fn evaluate_policy(
         rule_trace: result.rule_trace,
         conflict_details: None,
         created_at: now,
-    }))
+    })
 }
 
 pub async fn get_policy_evaluation(
@@ -228,5 +246,45 @@ pub async fn get_policy_evaluation(
             "No policy evaluation found for incident {}",
             id
         ))),
+    }
+}
+
+/// Returns `(safety_critical, tier3)` using whole-word phrases so that e.g.
+/// "fireplace" or "back" don't trigger. Covers English and common Hinglish.
+pub fn safety_screen(report: &str, ai_cues: &str) -> (bool, bool) {
+    use crate::knowledge::resolver::contains_phrase;
+    let text = format!("{} {}", report, ai_cues);
+    let has = |phrases: &[&str]| phrases.iter().any(|p| contains_phrase(&text, p));
+
+    let tier3 = has(&[
+        "chemical", "chemical spill", "gas leak", "gas smell", "smell of gas", "electrical hazard",
+        "live wire", "exposed wire", "exposed wires", "electrocuted", "electric shock", "karant",
+        "structural crack", "ceiling collapse", "collapsed", "asbestos",
+    ]);
+    let trapped = has(&["trapped", "phans", "phanse", "phansa", "locked inside"])
+        || (has(&["stuck", "atka", "atki", "band"]) && has(&["people", "person", "someone", "students", "inside", "log"]) && has(&["lift", "elevator"]));
+    let critical = tier3
+        || trapped
+        || has(&[
+            "spark", "sparks", "sparking", "fire", "on fire", "flames", "smoke", "smoking", "burning", "burning smell",
+            "short circuit", "shock", "emergency", "injured", "injury", "bleeding", "flood", "flooding",
+            "aag", "dhuan", "dhua", "jal raha", "jal rahi",
+        ]);
+    (critical, tier3)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::safety_screen;
+
+    #[test]
+    fn safety_screen_cases() {
+        assert!(safety_screen("lift in admin block stuck between floors, people inside", "").0);
+        assert!(safety_screen("burning smell and sparks from the switchboard", "").0);
+        assert!(safety_screen("lab mein gas smell aa rahi hai", "").1);
+        assert!(safety_screen("switchboard se dhuan nikal raha hai", "").0);
+        assert!(!safety_screen("ac leaking near the back door", "").0);
+        assert!(!safety_screen("projector not working in the fireplace room", "").0);
+        assert!(!safety_screen("tap leaking in washroom", "").0);
     }
 }

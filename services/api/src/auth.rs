@@ -171,6 +171,101 @@ pub fn verify_oidc_jwt(
     })
 }
 
+/// Resolve the acting principal for pipeline/workflow handlers (policy, task,
+/// evidence, verification) as `(actor_id, role)`.
+///
+/// Resolution order:
+/// 1. `Authorization: Bearer <jwt>` that verifies against the OIDC config.
+/// 2. `Authorization: Bearer sess-…` looked up in `user_sessions` (must exist
+///    and be unexpired). The session's role is authoritative.
+/// 3. Demo mode only: `x-actor-id` header (or `default_actor_id`) resolved
+///    against the `users` table via `UserService::resolve_actor`.
+///
+/// A bearer token that is present but invalid is rejected with 401 instead of
+/// silently degrading to a low-privilege actor. In `oidc` mode a valid token is
+/// mandatory.
+pub async fn resolve_request_actor(
+    pool: &crate::db::DbPool,
+    config: &Config,
+    headers: &axum::http::HeaderMap,
+    default_actor_id: &str,
+) -> Result<(String, String), crate::errors::AppError> {
+    use crate::errors::AppError;
+
+    let bearer = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|h| h.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|t| !t.is_empty());
+
+    if let Some(token) = bearer {
+        if let Ok(actor) = verify_oidc_jwt(
+            token,
+            &config.oidc_issuer,
+            &config.oidc_audience,
+            &config.oidc_secret,
+        ) {
+            return Ok((actor.user_id, actor.role));
+        }
+
+        if token.starts_with("sess-") {
+            let row: Option<(String, String, String)> = sqlx::query_as(
+                "SELECT user_id, role, expires_at FROM user_sessions WHERE token = ?",
+            )
+            .bind(token)
+            .fetch_optional(pool)
+            .await?;
+
+            return match row {
+                Some((user_id, role, expires_at)) => {
+                    let expired = chrono::DateTime::parse_from_rfc3339(&expires_at)
+                        .map(|exp| exp < chrono::Utc::now())
+                        .unwrap_or(false);
+                    if expired {
+                        return Err(AppError::Unauthorized(
+                            "SESSION_EXPIRED: Session has expired, please sign in again".to_string(),
+                        ));
+                    }
+                    if let Ok(u) =
+                        crate::workflow::user_service::UserService::resolve_actor(pool, &user_id)
+                            .await
+                    {
+                        if u.is_active == 0 {
+                            return Err(AppError::Forbidden(format!(
+                                "INACTIVE_USER: User {} is inactive",
+                                user_id
+                            )));
+                        }
+                    }
+                    Ok((user_id, role))
+                }
+                None => Err(AppError::Unauthorized(
+                    "SESSION_INVALID: Unknown session token, please sign in again".to_string(),
+                )),
+            };
+        }
+
+        if config.auth_mode == "oidc" {
+            return Err(AppError::Unauthorized("Invalid bearer token".to_string()));
+        }
+    } else if config.auth_mode == "oidc" {
+        return Err(AppError::Unauthorized(
+            "Missing Authorization Bearer header in OIDC mode".to_string(),
+        ));
+    }
+
+    // Demo / development path: trust the actor id header, role comes from the DB.
+    let raw_actor_id = headers
+        .get("x-actor-id")
+        .and_then(|h| h.to_str().ok())
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(default_actor_id);
+
+    let user = crate::workflow::user_service::UserService::resolve_actor(pool, raw_actor_id).await?;
+    Ok((user.id, user.role))
+}
+
 impl AuthenticatedActor {
     pub fn require_roles(&self, allowed: &[&str]) -> Result<(), (StatusCode, String)> {
         let role_upper = self.role.to_uppercase();

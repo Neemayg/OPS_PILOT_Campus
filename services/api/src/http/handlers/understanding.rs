@@ -33,7 +33,9 @@ pub async fn understand_incident(
     };
 
     let gemini_client = GeminiClient::new(&config);
-    let (payload, project_id) = gemini_client.analyze_incident(&incident.raw_signal).await?;
+    let (payload, project_id, provider) = gemini_client
+        .analyze_incident_with_provider(&incident.raw_signal)
+        .await?;
 
     let und_id = format!("und-{}", Uuid::new_v4().to_string()[..8].to_string());
     let now = Utc::now().to_rfc3339();
@@ -55,7 +57,7 @@ pub async fn understand_incident(
     )
     .bind(&und_id)
     .bind(&id)
-    .bind("google_gemini")
+    .bind(provider)
     .bind(&config.gemini_model)
     .bind(&project_id)
     .bind("v1.0")
@@ -81,6 +83,7 @@ pub async fn understand_incident(
             "action": "UNDERSTAND_INCIDENT",
             "understanding_id": und_id,
             "project_id": project_id,
+            "model_provider": provider,
             "category_candidate": payload.category_candidate,
             "confidence": payload.understanding_confidence,
         }),
@@ -92,7 +95,7 @@ pub async fn understand_incident(
     Ok(Json(IncidentUnderstandingResponse {
         id: und_id,
         incident_id: id,
-        model_provider: "google_gemini".to_string(),
+        model_provider: provider.to_string(),
         model_version: config.gemini_model.clone(),
         project_id,
         prompt_version: "v1.0".to_string(),

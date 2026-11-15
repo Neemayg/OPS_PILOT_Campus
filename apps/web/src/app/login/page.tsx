@@ -51,7 +51,7 @@ const ROLES = [
     desc: "Review incoming reports, confirm priority, and dispatch field teams.",
     icon: UserCheck,
     color: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-    redirect: "/app/manager"
+    redirect: "/app/operations"
   },
   {
     id: "SUPERVISOR",
@@ -59,7 +59,7 @@ const ROLES = [
     desc: "Inspect evidence integrity, evaluate verification, and close outcomes.",
     icon: CheckCircle2,
     color: "bg-purple-500/10 text-purple-400 border-purple-500/30",
-    redirect: "/app/supervisor"
+    redirect: "/app/operations"
   },
   {
     id: "ADMIN",
@@ -67,7 +67,7 @@ const ROLES = [
     desc: "Manage users, organization hierarchy, policies, and integrations.",
     icon: ShieldAlert,
     color: "bg-rose-500/10 text-rose-400 border-rose-500/30",
-    redirect: "/app/admin"
+    redirect: "/app/operations"
   },
 ];
 

@@ -94,17 +94,18 @@ impl RbacService {
                 };
 
                 // Seed user into DB
-                let _ = sqlx::query(
+                sqlx::query(
                     "INSERT OR REPLACE INTO users (id, name, role, team, scope, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)"
                 )
                 .bind(&u.id)
                 .bind(&u.name)
                 .bind(&u.role)
-                .bind(&u.team)
+                .bind(u.team.as_deref().unwrap_or("General"))
                 .bind(&u.department)
                 .bind(&u.created_at)
                 .execute(&*self.pool)
-                .await;
+                .await
+                .map_err(|e| format!("DB error persisting user: {}", e))?;
 
                 u
             }
@@ -141,8 +142,17 @@ impl RbacService {
         .map_err(|e| format!("DB error checking session: {}", e))?;
 
         let (user_id, session_role) = match session_row {
-            Some(row) => (row.get::<String, _>("user_id"), row.get::<String, _>("role")),
-            None => ("reporter-teacher".to_string(), "REPORTER".to_string()),
+            Some(row) => {
+                let expires_at: String = row.get("expires_at");
+                let expired = chrono::DateTime::parse_from_rfc3339(&expires_at)
+                    .map(|exp| exp < Utc::now())
+                    .unwrap_or(false);
+                if expired {
+                    return Err("SESSION_EXPIRED: Session has expired, please sign in again".to_string());
+                }
+                (row.get::<String, _>("user_id"), row.get::<String, _>("role"))
+            }
+            None => return Err("SESSION_INVALID: Unknown session token, please sign in again".to_string()),
         };
 
         let user_row = sqlx::query(
@@ -226,17 +236,18 @@ impl RbacService {
         };
 
         // Insert or replace user in SQLite
-        let _ = sqlx::query(
+        sqlx::query(
             "INSERT OR REPLACE INTO users (id, name, role, team, scope, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)"
         )
         .bind(&user.id)
         .bind(&user.name)
         .bind(&user.role)
-        .bind(&user.team)
+        .bind(user.team.as_deref().unwrap_or(&user.department))
         .bind(&user.department)
         .bind(&user.created_at)
         .execute(&*self.pool)
-        .await;
+        .await
+        .map_err(|e| format!("DB error persisting user: {}", e))?;
 
         // Save Session
         sqlx::query(
@@ -317,17 +328,18 @@ impl RbacService {
         };
 
         // Insert or update user in SQLite users table
-        let _ = sqlx::query(
+        sqlx::query(
             "INSERT OR REPLACE INTO users (id, name, role, team, scope, is_active, created_at) VALUES (?, ?, ?, ?, ?, 1, ?)"
         )
         .bind(&user.id)
         .bind(&user.name)
         .bind(&user.role)
-        .bind(&user.team)
+        .bind(user.team.as_deref().unwrap_or(&user.department))
         .bind(&user.department)
         .bind(&user.created_at)
         .execute(&*self.pool)
-        .await;
+        .await
+        .map_err(|e| format!("DB error persisting user: {}", e))?;
 
         // Save Session
         sqlx::query(

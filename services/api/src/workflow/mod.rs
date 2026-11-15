@@ -29,3 +29,5 @@ pub mod job_engine;
 
 
 
+pub mod lifecycle_service;
+pub mod autopilot;

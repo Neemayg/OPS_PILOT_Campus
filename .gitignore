@@ -33,3 +33,6 @@ knowledge/okf/OP-*
 .idea/
 .vscode/
 *.swp
+
+# Uploaded incident/evidence photos (local storage)
+services/api/uploads/

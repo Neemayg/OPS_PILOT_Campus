@@ -47,6 +47,8 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           setAuthorized(false)
         } else if (pathname.startsWith("/app/technician") && !["TECHNICIAN", "ADMIN"].includes(role)) {
           setAuthorized(false)
+        } else if (pathname.startsWith("/app/operations") && !["TRIAGE_MANAGER", "SUPERVISOR", "ADMIN"].includes(role)) {
+          setAuthorized(false)
         } else if (pathname.startsWith("/app/supervisor") && !["SUPERVISOR", "ADMIN"].includes(role)) {
           setAuthorized(false)
         } else {

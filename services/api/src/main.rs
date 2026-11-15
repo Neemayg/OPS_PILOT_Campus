@@ -30,6 +30,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with(tracing_subscriber::fmt::layer())
         .init();
 
+    dotenvy::dotenv().ok();
     let config = Arc::new(Config::from_env());
     info!(
         host = %config.host,
@@ -37,6 +38,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         db_url = %config.database_url,
         "Starting OpsPilot Rust Core Backend"
     );
+
+    // Make sure the folder for a file-based SQLite database exists.
+    if let Some(path) = config.database_url.strip_prefix("sqlite://") {
+        let file = path.split('?').next().unwrap_or("");
+        if !file.is_empty() && !file.contains(":memory:") {
+            if let Some(parent) = std::path::Path::new(file).parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+        }
+    }
 
     let pool = match init_db(&config.database_url).await {
         Ok(pool) => pool,

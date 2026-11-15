@@ -15,23 +15,21 @@ use std::sync::Arc;
 #[derive(Deserialize)]
 pub struct EvidenceUploadRequest {
     pub evidence_type: String,
+    #[serde(alias = "file_name")]
     pub filename: Option<String>,
     pub mime_type: Option<String>,
     pub content_base64: Option<String>,
+    #[serde(alias = "notes")]
     pub note_text: Option<String>,
     pub metadata: Option<serde_json::Value>,
 }
 
-async fn resolve_actor_info(pool: &DbPool, headers: &HeaderMap) -> (String, String) {
-    let raw_actor_id = headers
-        .get("x-actor-id")
-        .and_then(|h| h.to_str().ok())
-        .unwrap_or("tech-hvac-01");
-
-    match crate::workflow::user_service::UserService::resolve_actor(pool, raw_actor_id).await {
-        Ok(user) => (user.id, user.role),
-        Err(_) => (raw_actor_id.to_string(), "TECHNICIAN".to_string()),
-    }
+async fn resolve_actor_info(
+    pool: &DbPool,
+    config: &Config,
+    headers: &HeaderMap,
+) -> Result<(String, String), AppError> {
+    crate::auth::resolve_request_actor(pool, config, headers, "tech-hvac-01").await
 }
 
 pub async fn upload_evidence(
@@ -40,7 +38,7 @@ pub async fn upload_evidence(
     headers: HeaderMap,
     Json(payload): Json<EvidenceUploadRequest>,
 ) -> Result<Json<EvidenceResponse>, AppError> {
-    let (actor_id, _) = resolve_actor_info(&pool, &headers).await;
+    let (actor_id, _) = resolve_actor_info(&pool, &config, &headers).await?;
 
     let (file_bytes, filename, default_mime) = if let Some(b64) = &payload.content_base64 {
         let bytes = base64_decode(b64)?;
@@ -72,7 +70,11 @@ pub async fn upload_evidence(
 
     let mime_type = payload.mime_type.unwrap_or(default_mime);
 
-    let metadata_val = payload.metadata.unwrap_or_else(|| json!({}));
+    let mut metadata_val = payload.metadata.unwrap_or_else(|| json!({}));
+    // Keep the technician's note readable for reviewers and reporters.
+    if let (Some(txt), Some(obj)) = (payload.note_text.as_ref(), metadata_val.as_object_mut()) {
+        obj.entry("note_text").or_insert_with(|| json!(txt));
+    }
 
     let resp = VerificationWorkflowService::upload_evidence(
         &pool,

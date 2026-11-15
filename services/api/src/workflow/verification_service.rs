@@ -79,7 +79,7 @@ impl VerificationWorkflowService {
             &uuid::Uuid::new_v4().to_string()[..8].to_uppercase()
         );
         let checksum = LocalEvidenceStorage::compute_sha256(file_bytes);
-        let storage = LocalEvidenceStorage::new(&config.knowledge_base_dir); // Stores under uploads
+        let storage = LocalEvidenceStorage::new(&config.uploads_dir);
 
         let storage_ref = storage
             .store_file(
@@ -152,7 +152,7 @@ impl VerificationWorkflowService {
                 mime_type,
                 file_bytes,
                 &combined_meta,
-                &task.title,
+                &format!("{} | {}", task.title, task.description),
             )
             .await?;
 
@@ -179,7 +179,7 @@ impl VerificationWorkflowService {
         .bind(&analysis_id)
         .bind(&evidence_id)
         .bind(task_id)
-        .bind("google_gemini")
+        .bind(&analysis_res.provider)
         .bind(&config.gemini_model)
         .bind(&obs_json)
         .bind(&comp_json)
@@ -425,6 +425,18 @@ impl VerificationWorkflowService {
         verifier_id: &str,
         verifier_authority_str: &str,
     ) -> Result<TaskResponse, AppError> {
+        Self::verify_task_approval_with_override(pool, _config, task_id, comments, verifier_id, verifier_authority_str, None).await
+    }
+
+    pub async fn verify_task_approval_with_override(
+        pool: &DbPool,
+        _config: &Arc<Config>,
+        task_id: &str,
+        comments: Option<String>,
+        verifier_id: &str,
+        verifier_authority_str: &str,
+        override_reason: Option<String>,
+    ) -> Result<TaskResponse, AppError> {
         let authority = ActorAuthority::from_str(verifier_authority_str);
         if authority < ActorAuthority::Supervisor {
             return Err(AppError::Forbidden(format!(
@@ -447,7 +459,31 @@ impl VerificationWorkflowService {
 
         // Run evaluation
         let verif_eval = Self::evaluate_verification(pool, _config, task_id).await?;
-        if verif_eval.result == "EVIDENCE_INCOMPLETE"
+        let override_reason = override_reason.map(|r| r.trim().to_string()).filter(|r| r.len() >= 5);
+        let overriding = verif_eval.result == "REWORK_REQUIRED" && override_reason.is_some();
+        if overriding {
+            if authority < ActorAuthority::FacilitiesManager {
+                return Err(AppError::Forbidden(format!(
+                    "UNAUTHORIZED_ACTOR: Overriding an automated proof rejection requires Admin or Facilities Manager authority (actor has '{}')",
+                    verifier_authority_str
+                )));
+            }
+            crate::audit::log_audit_event(
+                pool,
+                "VERIFICATION_OVERRIDE",
+                "task",
+                task_id,
+                verifier_id,
+                json!({
+                    "incident_id": task.incident_id,
+                    "automated_result": verif_eval.result,
+                    "automated_findings": verif_eval.rule_trace.iter().filter(|r| r.matched).map(|r| r.effect.clone()).collect::<Vec<_>>(),
+                    "override_reason": override_reason,
+                    "authority": authority.to_string(),
+                }),
+            )
+            .await?;
+        } else if verif_eval.result == "EVIDENCE_INCOMPLETE"
             || verif_eval.result == "REWORK_REQUIRED"
             || verif_eval.result == "REJECTED"
         {

@@ -475,12 +475,41 @@ impl TaskWorkflowService {
         // Deterministic assignment selection
         let roster = get_technician_roster();
         let selected_tech = if let Some(target_id) = &req.assignee_id {
-            let tech = roster.iter().find(|t| &t.id == target_id).ok_or_else(|| {
-                AppError::NotFound(format!(
-                    "NO_ELIGIBLE_ASSIGNEE: Technician {} not found",
-                    target_id
-                ))
-            })?;
+            // Static roster first, then real technician accounts from `users`
+            // (e.g. technicians who signed in through role-PIN verification).
+            let tech = match roster.iter().find(|t| &t.id == target_id) {
+                Some(t) => t.clone(),
+                None => {
+                    let row: Option<(String, String, String, String, i64)> = sqlx::query_as(
+                        "SELECT id, name, role, team, is_active FROM users WHERE id = ?",
+                    )
+                    .bind(target_id)
+                    .fetch_optional(pool)
+                    .await?;
+                    match row {
+                        Some((id, name, role, team, is_active))
+                            if ActorAuthority::from_str(&role) == ActorAuthority::Technician =>
+                        {
+                            Technician {
+                                id,
+                                name,
+                                role,
+                                team,
+                                skills: vec![],
+                                is_active: is_active == 1,
+                                active_task_count: 0,
+                            }
+                        }
+                        _ => {
+                            return Err(AppError::NotFound(format!(
+                                "NO_ELIGIBLE_ASSIGNEE: Technician {} not found",
+                                target_id
+                            )))
+                        }
+                    }
+                }
+            };
+            let tech = &tech;
 
             if !tech.is_active {
                 return Err(AppError::UnprocessableEntity(format!(
@@ -606,8 +635,15 @@ impl TaskWorkflowService {
                 AppError::NotFound(format!("TASK_NOT_FOUND: Task {} not found", task_id))
             })?;
 
+        if task.status != "assigned" {
+            return Err(AppError::Conflict(format!(
+                "INVALID_TASK_STATE: Task must be 'assigned' to accept, current state '{}'",
+                task.status
+            )));
+        }
+
         if let Some(assignee) = &task.assigned_to {
-            if assignee != actor_id && actor_id != "SYSTEM" && !actor_id.starts_with("tech") && !actor_id.starts_with("supervisor") {
+            if assignee != actor_id && actor_id != "SYSTEM" {
                 return Err(AppError::Forbidden(format!(
                     "UNAUTHORIZED_ACTOR: Actor {} is not assigned to task {}",
                     actor_id, task_id

@@ -273,7 +273,15 @@ async fn test_slice_f_full_e2e_workflow() {
     assert_eq!(start_data["status"].as_str().unwrap(), "in_progress");
     assert!(start_data["started_at"].as_str().is_some());
 
-    // 5. Complete Task
+    // 5. Submit proof (OpsPilot AI requires a proof photo before closing), then complete.
+    for body in [
+        json!({"evidence_type": "PHOTO", "file_name": "proof.png", "content_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="}),
+        json!({"evidence_type": "NOTE", "notes": "Cleared drain, tested"}),
+    ] {
+        let (st, _) = send_req(&pool, &config, "POST", &format!("/api/v1/tasks/{}/evidence", task_id),
+            Some(body), Some(&assigned_to), Some("TECHNICIAN")).await;
+        assert_eq!(st, StatusCode::OK);
+    }
     let (status, comp_data) = send_req(
         &pool,
         &config,

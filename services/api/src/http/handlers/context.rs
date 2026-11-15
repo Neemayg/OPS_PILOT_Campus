@@ -46,8 +46,47 @@ pub async fn build_context(
     let registry = KnowledgeRegistry::load_from_dir(&config.knowledge_base_dir);
     let builder = ContextBuilder::new(&registry);
 
-    let bundle =
-        builder.build_context_bundle(&id, &incident.raw_signal, understanding_payload.as_ref());
+    // Real history: verified resolutions at the same location/asset (learned memory).
+    let loc_text = incident.location_id.clone().unwrap_or_default();
+    let cat = understanding_payload
+        .as_ref()
+        .and_then(|u| u.category_candidate.clone())
+        .unwrap_or_default();
+    let asset_cand = understanding_payload
+        .as_ref()
+        .and_then(|u| u.asset_candidate.as_ref())
+        .and_then(|a| a.candidate_id.clone())
+        .unwrap_or_default();
+    let past: Vec<(String, String, Option<String>, Option<f64>, String)> = sqlx::query_as(
+        r#"SELECT incident_id, summary, technician_id, resolution_minutes, created_at
+           FROM resolution_memory
+           WHERE incident_id != ? AND ((location_id IS NOT NULL AND location_id != '' AND location_id = ?)
+                 OR (asset_id IS NOT NULL AND asset_id != '' AND asset_id = ?)
+                 OR (UPPER(category) = UPPER(?) AND ? = ''))
+           ORDER BY created_at DESC LIMIT 5"#,
+    )
+    .bind(&id)
+    .bind(&loc_text)
+    .bind(&asset_cand)
+    .bind(&cat)
+    .bind(&loc_text)
+    .fetch_all(&pool)
+    .await
+    .unwrap_or_default();
+    let history: Vec<serde_json::Value> = past
+        .into_iter()
+        .map(|(iid, summary, tech, mins, at)| serde_json::json!({
+            "incident_id": iid, "summary": summary, "technician_id": tech,
+            "resolution_minutes": mins, "resolved_at": at, "source": "resolution_memory"}))
+        .collect();
+
+    let bundle = builder.build_context_bundle_with(
+        &id,
+        &incident.raw_signal,
+        understanding_payload.as_ref(),
+        incident.location_id.as_deref(),
+        history,
+    );
 
     let ctx_id = format!("ctx-{}", Uuid::new_v4().to_string()[..8].to_string());
     let now = Utc::now().to_rfc3339();

@@ -32,35 +32,43 @@ async def evaluate_decision(request: OperationalDecisionRequest):
     Does NOT execute policy rules or mutate database records.
     """
     inp = request.structured_input or request.structured_state or request.context or {}
-    category = str(inp.get("category_candidate", "")).upper()
-    issue = str(inp.get("issue_candidate", "")).lower()
-    raw_signal = str(inp.get("raw_signal", request.raw_signal or "")).lower()
-    urgency_cues = inp.get("urgency_cues", [])
+    category = str(inp.get("category_candidate") or "").upper()
+    issue = str(inp.get("issue_candidate") or "").lower()
+    raw_signal = str(inp.get("raw_signal") or request.raw_signal or "").lower()
+    urgency_cues = inp.get("urgency_cues") or []
+    words = set(re.findall(r"[a-z0-9]+", raw_signal))
 
-    # 1. Routing Decision (Primitive: CHOICE)
-    routing = "General_Facilities"
-    if "HVAC" in category or "leak" in issue or "ac" in raw_signal:
-        routing = "HVAC"
-    elif "AV_IT" in category or "AV/IT" in category or "PROJECTOR" in raw_signal or "DISPLAY" in raw_signal or (re.search(r'\bAV\b', category) or re.search(r'\bIT\b', category)):
-        routing = "AV_IT"
-    elif "ELECTRICAL" in category or "power" in raw_signal or "light" in raw_signal:
+    def has(*stems: str) -> bool:
+        # Short stems ("ac") must be whole words so "back"/"place" don't match.
+        return any((w == s) if len(s) <= 3 else w.startswith(s) for w in words for s in stems)
+
+    # 1. Routing Decision (Primitive: CHOICE). Gemini category wins; keyword
+    #    cues are only used when no category was extracted.
+    if "ELECTRICAL" in category or (not category and has("spark", "electric", "power", "wiring", "bijli")):
         routing = "Electrical"
-    elif "PLUMBING" in category or "water" in raw_signal or "pipe" in raw_signal:
+    elif "HVAC" in category or (not category and has("ac", "hvac", "cooling")):
+        routing = "HVAC"
+    elif "AV_IT" in category or "AV/IT" in category or (not category and has("projector", "display", "wifi")):
+        routing = "AV_IT"
+    elif "PLUMBING" in category or (not category and has("pipe", "plumb", "tap", "drain", "toilet")):
         routing = "Plumbing"
+    else:
+        routing = "General_Facilities"
 
     # 2. Priority & Urgency Decision (Primitive: SCORE 0..3)
     priority = "NORMAL"
     escalation = "NONE"
     requires_approval = False
 
-    is_active_leak = "leak" in issue or "burst" in raw_signal or any("leak" in c for c in urgency_cues)
-    is_power_outage = "power" in raw_signal or "sparks" in raw_signal
+    is_active_leak = "leak" in issue or has("leak", "burst", "flood", "paani") or any("leak" in str(c).lower() for c in urgency_cues)
+    is_safety = has("spark", "fire", "smoke", "shock", "burning")
+    is_urgent = bool(urgency_cues) or has("urgent", "emergency", "immediate", "jaldi")
 
-    if is_power_outage and "emergency" in raw_signal:
+    if routing == "Electrical" and is_safety:
         priority = "CRITICAL"
         escalation = "FACILITIES_MANAGER"
         requires_approval = True
-    elif is_active_leak or is_power_outage:
+    elif is_active_leak or routing == "Electrical" or is_urgent:
         priority = "HIGH"
         escalation = "SUPERVISOR"
         requires_approval = True

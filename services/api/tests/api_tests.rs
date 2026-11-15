@@ -119,7 +119,8 @@ async fn test_slice_a_b_c_d_full_flow() {
         .unwrap();
     let dec_res: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(dec_res["incident_id"], inc_id);
-    assert_eq!(dec_res["recommendation"]["recommended_priority"], "NORMAL");
+    // An active AC water leak reported as urgent is HIGH priority.
+    assert_eq!(dec_res["recommendation"]["recommended_priority"], "HIGH");
     assert_eq!(dec_res["recommendation"]["recommended_routing"], "HVAC");
 
     // 6. Verify Incident Status Immutability
@@ -134,4 +135,72 @@ async fn test_slice_a_b_c_d_full_flow() {
         .unwrap();
     let final_inc: Value = serde_json::from_slice(&body_bytes).unwrap();
     assert_eq!(final_inc["status"], "reported");
+}
+
+async fn call(
+    pool: &opspilot_api::db::DbPool,
+    config: &Arc<Config>,
+    method: &str,
+    uri: &str,
+    token: Option<&str>,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    let app = create_router(pool.clone(), config.clone());
+    let mut req = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("content-type", "application/json");
+    if let Some(t) = token {
+        req = req.header("authorization", format!("Bearer {}", t));
+    }
+    let req = req
+        .body(Body::from(body.map(|b| b.to_string()).unwrap_or_default()))
+        .unwrap();
+    let res = app.oneshot(req).await.unwrap();
+    let status = res.status();
+    let bytes = axum::body::to_bytes(res.into_body(), usize::MAX).await.unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+}
+
+/// Regression: a PIN-verified user (no team) must be persisted and resolved
+/// from their session, so the pipeline is not denied as REPORTER.
+#[tokio::test]
+async fn test_pin_login_session_drives_full_pipeline() {
+    let config = Arc::new(Config::from_env());
+    let pool = init_db("sqlite::memory:").await.unwrap();
+
+    let (st, login) = call(&pool, &config, "POST", "/api/v1/auth/role-verify", None, Some(json!({
+        "email": "ravi@college.edu", "role": "SUPERVISOR", "pin": "7385"
+    }))).await;
+    assert_eq!(st, StatusCode::OK, "{login}");
+    let tok = login["session_token"].as_str().unwrap().to_string();
+
+    let (st, me) = call(&pool, &config, "GET", "/api/v1/auth/me", Some(&tok), None).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(me["role"], "SUPERVISOR");
+
+    let (_, inc) = call(&pool, &config, "POST", "/api/v1/incidents", Some(&tok), Some(json!({
+        "raw_signal": "Room 204 ka AC leak kar raha hai, paani gir raha hai"
+    }))).await;
+    let id = inc["id"].as_str().unwrap().to_string();
+    for step in ["understand", "context", "decision"] {
+        let (st, body) = call(&pool, &config, "POST", &format!("/api/v1/incidents/{id}/{step}"), Some(&tok), None).await;
+        assert_eq!(st, StatusCode::OK, "{step}: {body}");
+    }
+    let (_, pol) = call(&pool, &config, "POST", &format!("/api/v1/incidents/{id}/policy-evaluation"), Some(&tok), None).await;
+    assert_ne!(pol["result"], "DENY", "supervisor session was denied: {pol}");
+
+    let (st, task) = call(&pool, &config, "POST", &format!("/api/v1/incidents/{id}/task"), Some(&tok), Some(json!({}))).await;
+    assert_eq!(st, StatusCode::OK, "{task}");
+    assert!(task["id"].as_str().is_some());
+}
+
+#[tokio::test]
+async fn test_unknown_session_token_is_rejected() {
+    let config = Arc::new(Config::from_env());
+    let pool = init_db("sqlite::memory:").await.unwrap();
+    let (st, _) = call(&pool, &config, "GET", "/api/v1/auth/me", Some("sess-does-not-exist"), None).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+    let (st, _) = call(&pool, &config, "POST", "/api/v1/tasks/TSK-1/approve", Some("sess-forged"), Some(json!({}))).await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
 }

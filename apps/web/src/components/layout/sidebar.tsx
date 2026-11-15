@@ -15,7 +15,8 @@ import {
   ShieldCheck, 
   User, 
   UserCheck, 
-  ShieldAlert 
+  ShieldAlert,
+  Send,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AuthApi, AuthUser } from "@/domain/api/client";
@@ -31,12 +32,12 @@ export function Sidebar() {
   const role = user?.role || "REPORTER";
 
   const navItems = role === "REPORTER" ? [
-    { name: "My Issue Reports", href: "/app/reporter", icon: ClipboardList },
+    { name: "My Reports", href: "/app/reporter", icon: ClipboardList },
     { name: "Report Problem", href: "/app/reporter/report", icon: PlusCircle },
   ] : role === "TECHNICIAN" ? [
-    { name: "My Work Tasks", href: "/app/technician", icon: HardHat },
-    { name: "Incident Feed", href: "/app/incidents", icon: AlertTriangle },
+    { name: "My Jobs", href: "/app/technician", icon: HardHat },
   ] : role === "TRIAGE_MANAGER" ? [
+    { name: "Operations", href: "/app/operations", icon: Send },
     { name: "Triage Queue", href: "/app/manager", icon: UserCheck },
     { name: "Operations Command", href: "/app", icon: LayoutDashboard },
     { name: "Live Signal Intake", href: "/app/intake", icon: Radio },
@@ -44,12 +45,14 @@ export function Sidebar() {
     { name: "All Tasks", href: "/app/tasks", icon: ClipboardList },
     { name: "Analytics & SLA", href: "/app/analytics", icon: BarChart3 },
   ] : role === "SUPERVISOR" ? [
+    { name: "Operations", href: "/app/operations", icon: Send },
     { name: "Verification Dossier", href: "/app/supervisor", icon: ShieldCheck },
     { name: "Triage Queue", href: "/app/manager", icon: UserCheck },
     { name: "All Incidents", href: "/app/incidents", icon: AlertTriangle },
     { name: "All Tasks", href: "/app/tasks", icon: ClipboardList },
     { name: "Analytics & SLA", href: "/app/analytics", icon: BarChart3 },
   ] : [
+    { name: "Operations", href: "/app/operations", icon: Send },
     { name: "Admin Governance", href: "/app/admin", icon: ShieldAlert },
     { name: "Operations Command", href: "/app", icon: LayoutDashboard },
     { name: "Triage Queue", href: "/app/manager", icon: UserCheck },

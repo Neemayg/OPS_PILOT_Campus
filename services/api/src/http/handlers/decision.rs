@@ -35,13 +35,16 @@ pub async fn evaluate_decision(
     };
 
     // Check prerequisite: Gemini Understanding
-    let und_exists = sqlx::query_as::<_, IncidentUnderstandingRow>(
+    let und_row = sqlx::query_as::<_, IncidentUnderstandingRow>(
         "SELECT * FROM incident_understandings WHERE incident_id = ? ORDER BY created_at DESC LIMIT 1",
     )
     .bind(&id)
     .fetch_optional(&pool)
-    .await?
-    .is_some();
+    .await?;
+    let und_exists = und_row.is_some();
+    let und_val: Option<serde_json::Value> = und_row
+        .as_ref()
+        .and_then(|r| serde_json::from_str(&r.structured_payload).ok());
 
     // Check prerequisite: Operational Context
     let ctx_row = sqlx::query_as::<_, IncidentContextRow>(
@@ -63,7 +66,7 @@ pub async fn evaluate_decision(
 
     let laya_client = LayaClient::new(&config);
     let recommendation = laya_client
-        .evaluate_decision(&id, &incident.raw_signal, &ctx_val)
+        .evaluate_decision_with_understanding(&id, &incident.raw_signal, &ctx_val, und_val.as_ref())
         .await?;
 
     let dec_id = format!("dec-{}", Uuid::new_v4().to_string()[..8].to_string());

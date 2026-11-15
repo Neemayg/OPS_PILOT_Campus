@@ -10,6 +10,8 @@ pub async fn init_db(database_url: &str) -> Result<DbPool, sqlx::Error> {
         .await?;
 
     run_migrations(&pool).await?;
+    crate::workflow::lifecycle_service::ensure_schema(&pool).await?;
+    crate::workflow::autopilot::ensure_schema(&pool).await?;
 
     let count: Option<i64> = sqlx::query_scalar("SELECT COUNT(*) FROM incidents")
         .fetch_optional(&pool)

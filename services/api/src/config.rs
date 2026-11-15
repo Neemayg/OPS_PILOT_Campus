@@ -10,6 +10,7 @@ pub struct Config {
     pub gemini_project_ids: Vec<String>,
     pub laya_service_url: String,
     pub knowledge_base_dir: String,
+    pub uploads_dir: String,
     pub auth_mode: String,
     pub auth_provider: String,
     pub oidc_issuer: String,
@@ -33,20 +34,26 @@ pub struct Config {
 }
 
 impl Config {
+    /// Reads configuration from process environment variables only.
+    /// The server binary loads `.env` at startup (see main.rs) so tests stay
+    /// offline unless they set variables themselves.
     pub fn from_env() -> Self {
-        dotenvy::dotenv().ok();
 
         let database_url = env::var("DATABASE_URL")
-            .unwrap_or_else(|_| "sqlite:///tmp/opspilot.db?mode=rwc".to_string());
+            .unwrap_or_else(|_| "sqlite://./data/opspilot.db?mode=rwc".to_string());
         let host = env::var("HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
         let port = env::var("PORT")
             .ok()
             .and_then(|p| p.parse().ok())
             .unwrap_or(8000);
 
-        let gemini_api_key = env::var("GEMINI_API_KEY").unwrap_or_else(|_| "mock_key".to_string());
+        let gemini_api_key = env::var("GEMINI_API_KEY")
+            .or_else(|_| env::var("GEMINI_KEY_01"))
+            .ok()
+            .filter(|k| !k.trim().is_empty())
+            .unwrap_or_else(|| "mock_key".to_string());
         let gemini_model =
-            env::var("GEMINI_MODEL").unwrap_or_else(|_| "gemini-2.0-flash".to_string());
+            env::var("GEMINI_MODEL").unwrap_or_else(|_| "gemini-2.5-flash".to_string());
 
         let gemini_project_ids = env::var("GEMINI_PROJECT_IDS")
             .map(|s| s.split(',').map(|p| p.trim().to_string()).collect())
@@ -62,6 +69,8 @@ impl Config {
 
         let knowledge_base_dir =
             env::var("KNOWLEDGE_BASE_DIR").unwrap_or_else(|_| "../../knowledge/okf".to_string());
+
+        let uploads_dir = env::var("UPLOADS_DIR").unwrap_or_else(|_| "./uploads".to_string());
 
         let auth_mode = env::var("OPSPILOT_AUTH_MODE").unwrap_or_else(|_| "demo".to_string());
         let auth_provider = env::var("AUTH_PROVIDER").unwrap_or_else(|_| "local".to_string());
@@ -107,6 +116,7 @@ impl Config {
             gemini_project_ids,
             laya_service_url,
             knowledge_base_dir,
+            uploads_dir,
             auth_mode,
             auth_provider,
             oidc_issuer,

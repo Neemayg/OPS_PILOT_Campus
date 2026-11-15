@@ -69,6 +69,11 @@ pub struct VerificationRow {
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct VerificationRequest {
     pub comments: Option<String>,
+    /// Human override of an automated (AI / rule) proof rejection. Requires
+    /// facilities-manager authority or higher and a written reason; it never
+    /// overrides missing evidence.
+    #[serde(default)]
+    pub override_reason: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

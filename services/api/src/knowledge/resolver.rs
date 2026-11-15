@@ -58,7 +58,7 @@ impl<'a> EntityResolver<'a> {
     ) -> ResolutionResult {
         // Direct ID lookup first
         if let Some(id) = candidate_id {
-            if let Some(entity) = self.registry.entities.get(id) {
+            if let Some(entity) = self.registry.lookup_candidate(id) {
                 return ResolutionResult::Resolved {
                     entity: ResolvedEntity {
                         entity_id: entity.id.clone(),
@@ -97,7 +97,7 @@ impl<'a> EntityResolver<'a> {
 
             for alias in &entity.aliases {
                 let alias_lower = alias.to_lowercase();
-                if alias_lower == query_lower || query_lower.contains(&alias_lower) {
+                if alias_lower == query_lower || contains_phrase(&query_lower, &alias_lower) {
                     let conf = if let (Some(loc), Some(e_loc)) = (location_id, &entity.location_id)
                     {
                         if loc == e_loc {
@@ -143,4 +143,19 @@ impl<'a> EntityResolver<'a> {
             }
         }
     }
+}
+
+/// True when every word of `phrase` appears consecutively in `text`
+/// (whole words only, so alias "ac" does not match "back").
+pub fn contains_phrase(text: &str, phrase: &str) -> bool {
+    let toks = |s: &str| -> Vec<String> {
+        s.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(str::to_string)
+            .collect()
+    };
+    let t = toks(text);
+    let p = toks(phrase);
+    !p.is_empty() && t.windows(p.len()).any(|w| w == p.as_slice())
 }

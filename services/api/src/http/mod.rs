@@ -576,6 +576,23 @@ pub fn create_router(pool: DbPool, config: Arc<Config>) -> Router {
             "/api/v1/equipment/:id/status",
             get(handlers::operational_events::get_equipment_integration),
         )
+        // End-to-end role lifecycle: intake -> dispatch -> field -> verify -> learn
+        .route("/api/v1/intake/analyze-image", post(handlers::lifecycle::analyze_image))
+        .route("/api/v1/intake/transcribe", post(handlers::lifecycle::transcribe))
+        .route("/api/v1/intake/report", post(handlers::lifecycle::submit_report))
+        .route("/api/v1/operations/board", get(handlers::lifecycle::operations_board))
+        .route("/api/v1/technicians", get(handlers::lifecycle::list_technicians))
+        .route("/api/v1/dispatch/:incident_id", post(handlers::lifecycle::dispatch_incident))
+        .route("/api/v1/technician/jobs", get(handlers::lifecycle::technician_jobs))
+        .route("/api/v1/reporter/incidents", get(handlers::lifecycle::reporter_incidents))
+        .route("/api/v1/learning/insights", get(handlers::lifecycle::learning_insights))
+        .route("/api/v1/ai/decisions", get(handlers::lifecycle::ai_decisions))
+        .route("/api/v1/ai/decisions/:id/override", post(handlers::lifecycle::override_ai_decision))
+        .route("/api/v1/admin/incidents", get(handlers::lifecycle::admin_list_incidents))
+        .route("/api/v1/admin/incidents/delete", post(handlers::lifecycle::admin_delete_incidents))
+        .route("/api/v1/files/attachment/:id", get(handlers::lifecycle::attachment_file))
+        .route("/api/v1/files/evidence/:id", get(handlers::lifecycle::evidence_file))
+        .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))
         .layer(Extension(config))
         .layer(Extension(pool))
 

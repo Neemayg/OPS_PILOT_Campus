@@ -583,38 +583,49 @@ async function apiFetch<T>(path: string, opts: FetchOptions = {}): Promise<T> {
     return fallback;
   }
 
+  let response: Response;
   try {
-    const response = await fetch(`${baseUrl}${path}`, {
+    response = await fetch(`${baseUrl}${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,
       signal,
     });
-
-    if (!response.ok) {
-      let errorMessage = `API error ${response.status}`;
-      try {
-        const errorBody = await response.json();
-        errorMessage = errorBody.error || errorBody.message || errorMessage;
-      } catch {
-        // Body may not be JSON
-      }
-      const err = new Error(errorMessage);
-      (err as ApiError).status = response.status;
-      throw err;
-    }
-
-    if (response.status === 204) return {} as T;
-
-    return response.json() as Promise<T>;
   } catch (e) {
-    // Standalone fallback adapter if network fetch fails (e.g. backend tunnel offline or unreachable)
+    // Standalone fallback adapter ONLY when the backend is unreachable
+    // (network failure). Never when the backend answered: a 401/403/409/422
+    // is a real governance or state decision and must reach the UI.
+    if ((e as Error)?.name === "AbortError") throw e;
     const fallback = getFallbackData<T>(path, method, body);
     if (fallback !== undefined) {
       return fallback;
     }
     throw e;
   }
+
+  if (!response.ok) {
+    let errorMessage = `API error ${response.status}`;
+    try {
+      const text = await response.text();
+      try {
+        const errorBody = JSON.parse(text);
+        // Rust backend errors are `{ "detail": "..." }`.
+        errorMessage = errorBody.detail || errorBody.error || errorBody.message || errorMessage;
+      } catch {
+        // Some auth rejections are plain text.
+        if (text.trim()) errorMessage = text.trim();
+      }
+    } catch {
+      // Body unreadable
+    }
+    const err = new Error(errorMessage);
+    (err as ApiError).status = response.status;
+    throw err;
+  }
+
+  if (response.status === 204) return {} as T;
+
+  return response.json() as Promise<T>;
 }
 
 // ---------------------------------------------------------------------------
@@ -967,20 +978,60 @@ export const UnderstandingApi = {
 // Context API
 // ---------------------------------------------------------------------------
 
+/** Map the Rust context bundle onto the shape the incident page renders. */
+function normalizeContext(c: any): BackendContext {
+  if (!c || c.location || c.asset) return c;
+  const entities: any[] = Array.isArray(c.resolved_entities) ? c.resolved_entities : [];
+  const facts: string[] = Array.isArray(c.relevant_facts) ? c.relevant_facts : [];
+  const loc = entities.find((e) => e.entity_type === "location");
+  const astEnt = entities.find((e) => e.entity_type === "asset");
+  const ast = (Array.isArray(c.assets) ? c.assets : [])[0];
+  const parent = facts.find((f) => f.startsWith("Located in "))?.replace("Located in ", "");
+  const procedures: string[] = (Array.isArray(c.procedures) ? c.procedures : []).flatMap((p: any) =>
+    [p.title, ...(Array.isArray(p.steps) ? p.steps.map((s: string, i: number) => `${i + 1}. ${s}`) : [])].filter(Boolean)
+  );
+  return {
+    ...c,
+    incident_id: c.incident_id,
+    location: loc
+      ? { id: loc.entity_id, name: loc.name, building: parent, room: loc.name, organization: loc.match_type === "reported" ? "Reported by user (not in knowledge base)" : undefined }
+      : undefined,
+    asset: astEnt || ast
+      ? {
+          id: ast?.asset_id || astEnt?.entity_id,
+          name: ast?.name || astEnt?.name,
+          asset_type: [ast?.brand, ast?.model].filter(Boolean).join(" ") || "Asset",
+          status: ast?.status || "unknown",
+          last_maintained_at: ast?.installation_date,
+        }
+      : undefined,
+    asset_history: (Array.isArray(c.history) ? c.history : []).map((h: any) => ({
+      id: h.incident_id || "history",
+      signal: h.summary || h.resolution || "",
+      status: "resolved",
+      created_at: h.resolved_at || "",
+    })),
+    relevant_procedures: procedures,
+    uncertainties: Array.isArray(c.uncertainties) ? c.uncertainties : [],
+    ai_mode: `OKF context ${c.context_version || ""}`.trim(),
+    created_at: c.created_at,
+  };
+}
+
 export const ContextApi = {
   /**
    * Trigger OKF context assembly for an incident.
    */
-  trigger: (incidentId: string): Promise<BackendContext> =>
-    apiFetch<BackendContext>(`/api/v1/incidents/${incidentId}/context`, {
+  trigger: async (incidentId: string): Promise<BackendContext> =>
+    normalizeContext(await apiFetch<any>(`/api/v1/incidents/${incidentId}/context`, {
       method: "POST",
-    }),
+    })),
 
   /**
    * Get the assembled context for an incident.
    */
-  get: (incidentId: string): Promise<BackendContext> =>
-    apiFetch<BackendContext>(`/api/v1/incidents/${incidentId}/context`),
+  get: async (incidentId: string): Promise<BackendContext> =>
+    normalizeContext(await apiFetch<any>(`/api/v1/incidents/${incidentId}/context`)),
 };
 
 // ---------------------------------------------------------------------------
@@ -1680,3 +1731,262 @@ export const OperationalEventsApi = {
 };
 
 
+
+// ---------------------------------------------------------------------------
+// Role lifecycle API (reporter intake -> dispatch -> field -> verify -> learn)
+// ---------------------------------------------------------------------------
+
+export interface LifecycleEvidence {
+  id: string;
+  type: string;
+  submitted_by: string;
+  submitted_at: string;
+  url?: string | null;
+  note?: string | null;
+  analysis?: {
+    provider: string;
+    observations: string[];
+    completion_cues: string[];
+    risk_cues: string[];
+    contradictions: string[];
+    confidence: number;
+  } | null;
+}
+
+export interface LifecycleAttachment {
+  id: string;
+  kind: string;
+  url: string;
+  analysis: ImageAnalysis;
+  created_at: string;
+}
+
+export interface TechnicianSuggestion {
+  id: string;
+  name: string;
+  team: string;
+  source: string;
+  active_jobs: number;
+  completed_jobs: number;
+  category_completed: number;
+  avg_resolution_minutes?: number | null;
+  rework_rate?: number | null;
+  score: number;
+  reasons: string[];
+}
+
+export interface SimilarFix {
+  incident_id: string;
+  category: string;
+  asset_id?: string | null;
+  technician_id?: string | null;
+  resolution_minutes?: number | null;
+  rework_count: number;
+  summary: string;
+  resolved_at: string;
+  same_asset: boolean;
+}
+
+export type LifecycleStage =
+  | "RECEIVED" | "TRIAGED" | "ESCALATED" | "DISPATCHED" | "ACCEPTED"
+  | "IN_PROGRESS" | "AWAITING_VERIFICATION" | "RESOLVED";
+
+export interface LifecycleIncident {
+  id: string;
+  raw_signal: string;
+  reporter_id?: string | null;
+  reporter_name?: string | null;
+  location?: string | null;
+  asset?: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  stage: LifecycleStage;
+  stage_label: string;
+  category: string;
+  recurrence_count: number;
+  understanding?: { category?: string; issue?: string; summary: string; provider: string; language: string; confidence: number; asset_candidate?: string | null } | null;
+  decision?: { priority: string; routing: string; escalation: string; reasoning: string; confidence: number } | null;
+  policy?: { result: string; matched_rules: string[]; required_authority: string } | null;
+  task?: { id: string; status: string; assigned_to?: string | null; technician_name?: string | null; started_at?: string | null; completed_at?: string | null; title: string; updated_at: string } | null;
+  field?: { technician_id: string; eta_at?: string | null; eta_note?: string | null; accepted_at?: string | null } | null;
+  evidence: LifecycleEvidence[];
+  verification?: { result: string; verifier_id: string; comments?: string | null } | null;
+  attachments: LifecycleAttachment[];
+  suggested_technicians?: TechnicianSuggestion[];
+  similar_fixes?: SimilarFix[];
+}
+
+export interface ImageAnalysis {
+  provider: "google_gemini" | "unavailable" | "error" | string;
+  description?: string | null;
+  detected_text?: string | null;
+  suggested_category?: string | null;
+  suggested_issue?: string | null;
+  location_hint?: string | null;
+  asset_tag?: string | null;
+  hazards?: string[];
+  confidence?: number;
+  message?: string;
+}
+
+export interface PipelineStep {
+  step: string;
+  ok: boolean;
+  detail?: string;
+  [k: string]: unknown;
+}
+
+export interface LearningInsights {
+  total_learned_cycles: number;
+  categories: {
+    category: string;
+    verified_resolutions: number;
+    avg_resolution_minutes?: number | null;
+    rework_rate?: number | null;
+    eta_kept_rate?: number | null;
+    best_technician?: { id: string; name: string; fixes: number } | null;
+  }[];
+  recurring_hotspots: { entity: string; resolutions: number }[];
+  recent: { incident_id: string; summary: string; learned_at: string }[];
+  how_it_learns: string[];
+}
+
+export interface AiDecision {
+  id: string;
+  incident_id: string;
+  task_id?: string | null;
+  kind: "DISPATCH" | "VERIFY" | string;
+  outcome: "ASSIGNED" | "VERIFIED" | "REWORK" | "NEEDS_HUMAN" | string;
+  summary: string;
+  confidence?: number | null;
+  reasons: string[];
+  needs_human: boolean;
+  can_override: boolean;
+  resolved_by?: string | null;
+  resolution?: string | null;
+  resolved_at?: string | null;
+  created_at: string;
+  task_status?: string | null;
+  incident_summary?: string | null;
+}
+
+export interface AdminReportRow {
+  id: string;
+  raw_signal: string;
+  reporter_id?: string | null;
+  reporter_name?: string | null;
+  status: string;
+  task_status?: string | null;
+  created_at: string;
+  age_days: number;
+}
+
+export interface OperationsBoard {
+  needs_dispatch: (LifecycleIncident & { ai_decisions?: AiDecision[] })[];
+  in_field: (LifecycleIncident & { ai_decisions?: AiDecision[] })[];
+  awaiting_verification: (LifecycleIncident & { ai_decisions?: AiDecision[] })[];
+  recently_resolved: LifecycleIncident[];
+  ai_decisions: AiDecision[];
+  ai_stats: { needs_human: number; handled_by_ai: number };
+  learning: LearningInsights;
+}
+
+/** Absolute URL for a backend file path such as /api/v1/files/evidence/EV-1. */
+export function fileUrl(path?: string | null): string {
+  if (!path) return "";
+  if (path.startsWith("http") || path.startsWith("data:")) return path;
+  const base = API_BASE_URL && API_BASE_URL.startsWith("http") ? API_BASE_URL : "http://localhost:8000";
+  return `${base}${path}`;
+}
+
+/** Downscale an image file to a JPEG data URL (max edge in px) for upload. */
+export async function imageFileToJpegDataUrl(file: File, maxEdge = 1280, quality = 0.82): Promise<string> {
+  const dataUrl: string = await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(file);
+  });
+  const img: HTMLImageElement = await new Promise((resolve, reject) => {
+    const i = new Image();
+    i.onload = () => resolve(i);
+    i.onerror = () => reject(new Error("Could not read image"));
+    i.src = dataUrl;
+  });
+  const scale = Math.min(1, maxEdge / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return dataUrl;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", quality);
+}
+
+export const LifecycleApi = {
+  analyzeImage: (content_base64: string, note?: string) =>
+    apiFetch<ImageAnalysis>("/api/v1/intake/analyze-image", {
+      method: "POST",
+      body: { content_base64, mime_type: "image/jpeg", note },
+    }),
+  transcribe: (audio_base64: string, mime_type: string) =>
+    apiFetch<{ provider: string; transcript: string; english?: string; language?: string }>(
+      "/api/v1/intake/transcribe",
+      { method: "POST", body: { audio_base64, mime_type } }
+    ),
+  submitReport: (payload: {
+    description: string;
+    location_text?: string;
+    asset_text?: string;
+    urgency?: string;
+    photo_base64?: string;
+    photo_mime?: string;
+    photo_analysis?: ImageAnalysis | null;
+    voice_transcript?: string;
+  }) =>
+    apiFetch<{ incident_id: string; pipeline: PipelineStep[]; attachment: LifecycleAttachment | null; tracking: LifecycleIncident }>(
+      "/api/v1/intake/report",
+      { method: "POST", body: payload }
+    ),
+  myReports: () => apiFetch<{ reporter_id: string; incidents: LifecycleIncident[] }>("/api/v1/reporter/incidents"),
+  board: () => apiFetch<OperationsBoard>("/api/v1/operations/board"),
+  technicians: (category?: string) =>
+    apiFetch<TechnicianSuggestion[]>(`/api/v1/technicians${category ? `?category=${encodeURIComponent(category)}` : ""}`),
+  dispatch: (incidentId: string, technician_id: string, note?: string) =>
+    apiFetch<{ task: BackendTask; technician_name: string }>(`/api/v1/dispatch/${incidentId}`, {
+      method: "POST",
+      body: { technician_id, note },
+    }),
+  myJobs: () => apiFetch<{ technician_id: string; technician_name: string; jobs: LifecycleIncident[] }>("/api/v1/technician/jobs"),
+  accept: (taskId: string, eta_minutes: number, eta_note?: string) =>
+    apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/accept`, { method: "POST", body: { eta_minutes, eta_note } }),
+  start: (taskId: string) => apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/start`, { method: "POST" }),
+  uploadProofPhoto: (taskId: string, content_base64: string) =>
+    apiFetch<BackendEvidence>(`/api/v1/tasks/${taskId}/evidence`, {
+      method: "POST",
+      body: { evidence_type: "PHOTO", file_name: "proof.jpg", content_base64: content_base64.split(",").pop() },
+    }),
+  addNote: (taskId: string, notes: string) =>
+    apiFetch<BackendEvidence>(`/api/v1/tasks/${taskId}/evidence`, {
+      method: "POST",
+      body: { evidence_type: "NOTE", notes },
+    }),
+  complete: (taskId: string) => apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/complete`, { method: "POST" }),
+  checkProof: (taskId: string) =>
+    apiFetch<{ result: string; rule_trace?: { rule_id: string; effect: string; matched: boolean }[] }>(
+      `/api/v1/tasks/${taskId}/verification`,
+      { method: "POST" }
+    ),
+  verify: (taskId: string, comments?: string, override_reason?: string) =>
+    apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/verify`, { method: "POST", body: { comments, override_reason } }),
+  rework: (taskId: string, reason: string) =>
+    apiFetch<BackendTask>(`/api/v1/tasks/${taskId}/rework`, { method: "POST", body: { reason } }),
+  insights: () => apiFetch<LearningInsights>("/api/v1/learning/insights"),
+  aiDecisions: () => apiFetch<AiDecision[]>("/api/v1/ai/decisions"),
+  overrideAi: (decisionId: string, reason: string) =>
+    apiFetch<{ action: string }>(`/api/v1/ai/decisions/${decisionId}/override`, { method: "POST", body: { reason } }),
+  adminReports: () => apiFetch<AdminReportRow[]>("/api/v1/admin/incidents"),
+  deleteReports: (incident_ids: string[], reason: string) =>
+    apiFetch<{ deleted: string[] }>("/api/v1/admin/incidents/delete", { method: "POST", body: { incident_ids, reason } }),
+};
